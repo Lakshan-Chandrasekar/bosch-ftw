@@ -1,13 +1,17 @@
 # src/day1/doctor_agent.py
 # Agent 2: the DOCTOR (pathologist).
 # Looks at the 5 minute feature windows and flags the abnormal ones using two detectors:
-#   1) Rolling robust z score: is this window far above what the PAST 24 hours looked like?
+#   1) Rolling robust z score: is this window far above the recent ACTIVE windows?
 #      (uses only past data, so it could run live)
 #   2) Isolation Forest: is the COMBINATION of features unusual?
 #      (fit on the whole history, so it is a retrospective detector; the Day 2
 #       forecaster uses a strict time split)
 # Neighbouring flagged windows are merged into one anomaly episode.
 # The Doctor never sees BGL labels. Labels are only used later to score it.
+#
+# Why "active" windows only: BGL is silent most of the time. If silent windows are part
+# of "normal", normal is 0 lines, and every small burst gets a huge z score. That made the
+# old Doctor flag 17% of all windows. Silent windows are missing data, not normal behaviour.
 
 import json
 import time
@@ -23,32 +27,36 @@ from src.day1.features import FEATURE_COLS
 
 log = get_logger("doctor")
 
-BASELINE_HOURS = 24   # "normal" means the previous 24 hours
 
-# Features checked by the z score, with a minimum scale (floor).
-# The floor stops a flat, near zero baseline from turning tiny changes into huge z scores.
-ZSCORE_FEATURES = {
-    "n_lines": 1.0,
-    "n_severe": 1.0,
-    "severe_rate": 0.05,
-    "n_new_events": 1.0,
-    "event_entropy": 0.2,
-}
+def warmup_windows(cfg) -> int:
+    """How many windows the warm up period covers (24 hours = 288 windows of 5 minutes)."""
+    return int(cfg["doctor"]["warmup_hours"] * 60 / cfg["features"]["window_minutes"])
 
 
-def rolling_zscores(feat: pd.DataFrame, base_n: int):
-    """Robust z score of each feature against its own previous base_n windows."""
-    z = pd.DataFrame(index=feat.index)
-    med = pd.DataFrame(index=feat.index)
-    for col, floor in ZSCORE_FEATURES.items():
-        past = feat[col].shift(1)                      # shift so the current window is NOT in its own baseline
-        roll = past.rolling(base_n, min_periods=base_n // 4)
+def mad(values: np.ndarray) -> float:
+    """Median absolute deviation: a spread measure that one huge spike cannot distort."""
+    return np.median(np.abs(values - np.median(values)))
+
+
+def rolling_zscores(feat: pd.DataFrame, floors: dict, n_base: int, min_base: int):
+    """Robust z score of each feature against the previous n_base ACTIVE windows.
+
+    Returns two tables with one row per window: the z scores and the baseline medians.
+    Silent windows (no logs) get no z score (NaN), because nothing in them can be high.
+    """
+    active = feat[feat["n_lines"] > 0]                 # only windows that have at least one log line
+    z = pd.DataFrame(index=active.index)
+    med = pd.DataFrame(index=active.index)
+    for col, floor in floors.items():
+        past = active[col].shift(1)                    # shift so the current window is NOT in its own baseline
+        roll = past.rolling(n_base, min_periods=min_base)
         median = roll.median()
-        mad = roll.apply(lambda x: np.median(np.abs(x - np.median(x))), raw=True)  # median absolute deviation
-        scale = np.maximum(1.4826 * mad, floor)        # 1.4826 makes MAD comparable to a standard deviation
-        z[col] = (feat[col] - median) / scale
+        spread = roll.apply(mad, raw=True)
+        scale = np.maximum(1.4826 * spread, floor)     # 1.4826 makes MAD comparable to a standard deviation
+        z[col] = (active[col] - median) / scale
         med[col] = median
-    return z, med
+    # Put the silent windows back, so the tables line up with feat again.
+    return z.reindex(feat.index), med.reindex(feat.index)
 
 
 def run_doctor(cfg=None) -> dict:
@@ -56,26 +64,29 @@ def run_doctor(cfg=None) -> dict:
     dcfg = cfg["doctor"]
     start = time.time()
     minutes = cfg["features"]["window_minutes"]
-    base_n = int(BASELINE_HOURS * 60 / minutes)        # how many windows make 24 hours
 
     feat = pd.read_parquet(cfg["paths"]["features"]).set_index("window")
+    active = feat["n_lines"] > 0
 
-    # ---- Detector 1: rolling robust z score ----
-    z, med = rolling_zscores(feat, base_n)
+    # ---- Detector 1: rolling robust z score against recent active windows ----
+    z, med = rolling_zscores(feat, dcfg["zscore_floors"],
+                             dcfg["baseline_active_windows"], dcfg["min_baseline_windows"])
     z_max = z.max(axis=1).fillna(0)                    # worst feature in each window
     flag_z = z_max > dcfg["z_threshold"]
 
-    # ---- Detector 2: Isolation Forest ----
-    X = np.log1p(feat[FEATURE_COLS])                   # log tames the huge spikes
+    # ---- Detector 2: Isolation Forest, fit on active windows only ----
+    X = np.log1p(feat.loc[active, FEATURE_COLS])       # log tames the huge spikes
     forest = IsolationForest(n_estimators=dcfg["n_estimators"],
                              contamination=dcfg["contamination"],
                              random_state=dcfg["random_seed"])
-    flag_if = pd.Series(forest.fit_predict(X) == -1, index=feat.index)
-    iso_score = pd.Series(-forest.score_samples(X), index=feat.index)  # higher = stranger
+    flag_if = pd.Series(False, index=feat.index)       # silent windows are never flagged
+    flag_if.loc[X.index] = forest.fit_predict(X) == -1
+    iso_score = pd.Series(0.0, index=feat.index)       # higher = stranger, 0 for silent windows
+    iso_score.loc[X.index] = -forest.score_samples(X)
 
     # ---- Combine ----
     flagged = flag_z | flag_if
-    flagged.iloc[:base_n] = False                      # first 24h has no baseline yet, ignore it
+    flagged.iloc[:warmup_windows(cfg)] = False         # first 24h has no history yet, ignore it
     # Fill a single window gap, so one quiet window does not split an episode in two.
     member = flagged | (flagged.shift(1, fill_value=False) & flagged.shift(-1, fill_value=False))
     # One score per window: average rank of the two detectors (0 to 1).

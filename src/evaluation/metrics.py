@@ -9,14 +9,12 @@ import pandas as pd
 
 from src.common.config import load_config
 from src.common.logger import get_logger
-from src.day1.doctor_agent import BASELINE_HOURS
+from src.day1.doctor_agent import warmup_windows
 
 log = get_logger("metrics")
 
-INCIDENT_GAP_MINUTES = 60   # alerts less than 1 hour apart belong to the same incident
 
-
-def group_incidents(has_alert: pd.Series, gap_minutes: int = INCIDENT_GAP_MINUTES):
+def group_incidents(has_alert: pd.Series, gap_minutes: int):
     """Group windows that have alerts into incidents. Returns a list of (start, end) times."""
     times = has_alert[has_alert].index
     if len(times) == 0:
@@ -75,13 +73,15 @@ def evaluate(name, findings, feat, minutes, warmup, incidents) -> dict:
 def run_validation(cfg=None) -> dict:
     cfg = cfg or load_config()
     minutes = cfg["features"]["window_minutes"]
-    warmup = int(BASELINE_HOURS * 60 / minutes)
+    warmup = warmup_windows(cfg)
 
     with open(cfg["paths"]["verified"], "r", encoding="utf-8") as f:
         findings = json.load(f)["findings"]
     feat = pd.read_parquet(cfg["paths"]["features"]).set_index("window")
 
-    incidents = group_incidents(feat["gt_has_alert"].iloc[warmup:])
+    incidents = group_incidents(feat["gt_has_alert"].iloc[warmup:], cfg["incidents"]["gap_minutes"])
+    # Share of ALL windows the Doctor flagged (the noise level an engineer would see).
+    n_flagged = int(flagged_mask(findings, feat.index, minutes).sum())
 
     sets = [
         ("Doctor (all flagged)", findings),
@@ -95,6 +95,9 @@ def run_validation(cfg=None) -> dict:
     result = {
         "real_incidents": len(incidents),
         "alert_windows": int(feat["gt_has_alert"].iloc[warmup:].sum()),
+        "windows": int(len(feat)),
+        "windows_flagged": n_flagged,
+        "windows_flagged_share": round(n_flagged / len(feat), 4),
         "rows": rows,
         "false_alarm_reduction": round((doctor_false - confirmed_false) / doctor_false, 3) if doctor_false else 0.0,
         "lines_per_confirmed_anomaly": int(feat["n_lines"].sum() / confirmed) if confirmed else 0,

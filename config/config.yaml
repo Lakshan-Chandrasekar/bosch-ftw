@@ -33,11 +33,38 @@ features:
   window_minutes: 5      # size of each time slice
 
 doctor:                  # anomaly detection settings
-  z_threshold: 3.0       # a window this many standard deviations above normal is flagged
-  contamination: 0.02    # expected share of anomalous windows for Isolation Forest
+  warmup_hours: 24       # the first 24 hours are never flagged or scored (no history yet)
+  # BGL is silent most of the time (77% of 5 minute windows have no logs at all).
+  # So "normal" is measured on ACTIVE windows only: the last N windows that had logs.
+  # Before this, a 24 hour baseline full of empty windows was 0, and any small burst looked huge.
+  baseline_active_windows: 288   # compare with the previous 288 windows that had logs
+  min_baseline_windows: 72       # need at least this many of them before a z score is trusted
+  z_threshold: 3.0       # a window this many robust standard deviations above normal is flagged
+  # Features the z score watches, each with a floor (the smallest scale allowed).
+  # With z_threshold 3 and floor 5, a window needs at least 15 more severe lines than normal.
+  # Volume (n_lines) and event mix (event_entropy) were removed from the z score:
+  # in this bursty log only 18% and 12% of the windows they flagged had a real alert.
+  # The Isolation Forest still sees all ten features.
+  zscore_floors:
+    n_severe: 5.0        # count of ERROR/FATAL/SEVERE/FAILURE lines
+    severe_rate: 0.10    # share of severe lines in the window
+    n_new_events: 1.0    # event types never seen before
+  contamination: 0.10    # share of ACTIVE windows the Isolation Forest flags (about 1,450)
   n_estimators: 200      # number of trees in Isolation Forest
   random_seed: 42        # makes results repeatable
 
 skeptic:                 # verification settings
   persistence_windows: 2        # anomaly must last at least this many windows to be trusted
-  noisy_template_share: 0.5     # if one common template makes up this share, treat as noise
+  # 63% of real incidents last one 5 minute window. A single window still counts as
+  # persistent when it holds at least this many severe lines (a real burst, not a blip).
+  single_window_min_severe: 10
+  daily_rhythm_percentile: 0.95 # must beat 95% of windows at the same hour of day
+  noisy_template_share: 0.5     # if one common event makes up this share of the window...
+  routine_event_severe_share: 0.10  # ...and under 10% of that event's lines are severe...
+  routine_window_severe_rate: 0.05  # ...and under 5% of the window's lines are severe, it is noise
+  # Never call a window noise if it holds at least this many severe lines.
+  # Every BGL alert line is FATAL or FAILURE, and floods of routine lines were hiding them.
+  noise_min_severe_to_keep: 1
+
+incidents:
+  gap_minutes: 60        # alert windows less than 60 minutes apart belong to the same incident
