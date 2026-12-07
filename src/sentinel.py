@@ -1,4 +1,3 @@
-"""Sentinel: parse BGL lines, quarantine bad lines, mine Drain3 templates, build 5-minute windows, EDA."""
 import itertools
 import json
 import re
@@ -9,7 +8,6 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-# label epoch date node full_timestamp node type component level message
 LINE_RE = re.compile(
     r"^(?P<label>\S+) (?P<epoch>\d+) (?P<date>\d{4}\.\d{2}\.\d{2}) (?P<node>\S+) "
     r"(?P<ts>\d{4}-\d{2}-\d{2}-\d{2}\.\d{2}\.\d{2}\.\d+) (?P<node2>\S+) (?P<type>\S+) "
@@ -22,8 +20,6 @@ WINDOW = "5min"
 TRAIN_FRACTION = 0.6
 CHUNK = 250_000
 
-# Drain3's default masking instructions (from the drain3.ini shipped with the library):
-# ids, IPs, hex sequences, hex numbers and plain numbers.
 DRAIN_MASKS = [
     (r"((?<=[^A-Za-z0-9])|^)(([0-9a-f]{2,}:){3,}([0-9a-f]{2,}))((?=[^A-Za-z0-9])|$)", "ID"),
     (r"((?<=[^A-Za-z0-9])|^)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})((?=[^A-Za-z0-9])|$)", "IP"),
@@ -39,7 +35,6 @@ def run_label(lines_read, full):
 
 
 def save_parquet(df, path, lines_read):
-    """Write parquet with the line count stored in the file metadata."""
     table = pa.Table.from_pandas(df, preserve_index=False)
     meta = dict(table.schema.metadata or {})
     meta[b"lines_read"] = str(lines_read).encode()
@@ -51,7 +46,6 @@ def evidence_ids(line_nos):
 
 
 def fetch_lines(path, line_nos):
-    """Return {line_no: raw text} for the requested line numbers (one pass over the file)."""
     want = {int(x) for x in line_nos}
     found = {}
     if not want:
@@ -66,11 +60,9 @@ def fetch_lines(path, line_nos):
     return found
 
 
-# ---------------------------------------------------------------- parsing
 def _frame(rows):
     c = pd.DataFrame(rows, columns=["line_no", "label", "ts", "node", "type", "component", "level", "message", "raw"])
     c["timestamp"] = pd.to_datetime(c["ts"], format=TS_FMT, errors="coerce")
-    # Some lines lack the type field ("... KERNEL FATAL Kill job ..."): shift the fields back and count them.
     odd = ~c["level"].isin(LEVELS)
     fix = odd & c["component"].isin(LEVELS)
     c.loc[fix, "message"] = (c.loc[fix, "level"] + " " + c.loc[fix, "message"]).str.strip()
@@ -89,7 +81,6 @@ def _frame(rows):
 
 
 def parse_logs(path, max_lines=None):
-    """Regex-parse the log. Returns (structured df, quarantine df, lines_read)."""
     parts, quars, rows, bad = [], [], [], []
     n = 0
     with open(path, "r", encoding="utf-8", errors="replace") as f:
@@ -120,21 +111,18 @@ def parse_logs(path, max_lines=None):
     return df, quar, n
 
 
-# ---------------------------------------------------------------- templates
 def make_miner():
     from drain3 import TemplateMiner
     from drain3.masking import MaskingInstruction
     from drain3.template_miner_config import TemplateMinerConfig
 
-    cfg = TemplateMinerConfig()  # Drain3 defaults: sim_th 0.4, depth 4
+    cfg = TemplateMinerConfig()
     cfg.masking_instructions = [MaskingInstruction(p, m) for p, m in DRAIN_MASKS]
     cfg.profiling_enabled = False
     return TemplateMiner(config=cfg)
 
 
 def mine_templates(df):
-    """Streaming Drain3 in file order. Identical messages always land in the same cluster,
-    so each distinct message is fed once, in order of first appearance."""
     miner = make_miner()
     ids = {msg: miner.add_log_message(msg)["cluster_id"] for msg in pd.unique(df["message"].values)}
     df["template_id"] = df["message"].map(ids).astype("int32")
@@ -147,14 +135,12 @@ def mine_templates(df):
     return df, cat.sort_values("count", ascending=False).reset_index(drop=True)
 
 
-# ---------------------------------------------------------------- windows
 def train_end(df):
     t0, t1 = df["timestamp"].min(), df["timestamp"].max()
     return t0 + (t1 - t0) * TRAIN_FRACTION
 
 
 def build_windows(df):
-    """System-wide 5-minute windows. Empty windows are kept as zero rows. No labels used."""
     w = df["timestamp"].dt.floor(WINDOW)
     g = pd.DataFrame({"w": w, "err": df["level"].isin(ERROR_LEVELS).values,
                       "fatal": (df["level"] == "FATAL").values, "tid": df["template_id"].values})
@@ -174,7 +160,6 @@ def build_windows(df):
                 "new_templates", "fatal", "split"]]
 
 
-# ---------------------------------------------------------------- EDA
 def _counts(s):
     return {str(k): int(v) for k, v in s.value_counts().items() if v > 0}
 
@@ -249,7 +234,6 @@ def charts(df, cat, out, label):
 
 
 def run(path, max_lines, full, out="outputs"):
-    """Steps 1-4. Writes parquet/json/html into out and returns a small summary (no raw logs)."""
     out = Path(out)
     out.mkdir(exist_ok=True)
     df, quar, n = parse_logs(path, None if full else max_lines)

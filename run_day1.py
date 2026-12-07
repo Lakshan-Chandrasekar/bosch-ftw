@@ -1,4 +1,3 @@
-"""LogPulse Day 1 runner.  python run_day1.py [--max-lines N | --full]"""
 import argparse
 import time
 

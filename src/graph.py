@@ -1,5 +1,3 @@
-"""LangGraph flow: START -> Sentinel -> Pathologist -> router -> findings (detailed | review | normal) -> END.
-The shared state holds summaries and file paths only, never raw log lines."""
 import json
 import time
 import traceback
@@ -14,23 +12,22 @@ from src import pathologist, sentinel
 
 
 class FlowState(TypedDict, total=False):
-    config: dict        # data path, line limit, output folder, thresholds
-    sentinel: dict      # Sentinel summary + file paths
-    pathologist: dict   # Pathologist summary + file paths
-    route: str          # detailed | review | normal
-    agents: dict        # per node: status, runtime_s, error
-    findings: dict      # paths of findings.json and summary.md
+    config: dict
+    sentinel: dict
+    pathologist: dict
+    route: str
+    agents: dict
+    findings: dict
 
 
 def _agent(name, fn):
-    """Wrap a step: time it, record status, and never stop the flow on an error."""
     def node(state):
         agents = dict(state.get("agents", {}))
         t = time.time()
         try:
             update = fn(state)
             agents[name] = {"status": "ok", "runtime_s": round(time.time() - t, 2)}
-        except Exception as e:  # record and continue to findings
+        except Exception as e:
             traceback.print_exc()
             update = {}
             agents[name] = {"status": "error", "runtime_s": round(time.time() - t, 2),
@@ -57,9 +54,7 @@ def _router(state):
     return {"route": "detailed" if v.get("CONFIRM") else "review" if v.get("WATCH") else "normal"}
 
 
-# ---------------------------------------------------------------- findings (Log Analysis Agent report)
 def _incidents(anoms, verdict):
-    """Merge back-to-back flagged windows into incidents; keep the strongest window of each."""
     a = anoms.sort_values("time_start").reset_index(drop=True)
     a["incident"] = (a["time_start"] != a["time_end"].shift()).cumsum()
     a["incident_windows"] = a.groupby("incident")["time_start"].transform("size")
@@ -218,7 +213,6 @@ def summary_md(f):
     return "\n".join(L)
 
 
-# ---------------------------------------------------------------- graph
 def build_graph():
     g = StateGraph(FlowState)
     g.add_node("sentinel", _agent("sentinel", _sentinel))
@@ -238,7 +232,7 @@ def build_graph():
 def run_flow(config):
     final = build_graph().invoke({"config": config, "agents": {}})
     fj = (final.get("findings") or {}).get("findings_json")
-    if fj and Path(fj).exists():  # store the final agent statuses, including the findings node itself
+    if fj and Path(fj).exists():
         data = json.loads(Path(fj).read_text())
         data["agents"] = final["agents"]
         Path(fj).write_text(json.dumps(data, indent=2, default=str))

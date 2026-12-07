@@ -1,5 +1,3 @@
-"""Pathologist: robust z-score + Isolation Forest detectors, Skeptic checks, evidence,
-early signals (training only) and evaluation (test only). Labels are never detector features."""
 import json
 from pathlib import Path
 
@@ -9,13 +7,13 @@ from sklearn.ensemble import IsolationForest
 
 from src.sentinel import ERROR_LEVELS, WINDOW, fetch_lines, save_parquet
 
-LOOKBACK = 288          # 24 h of 5-minute windows
-WARMUP = 12             # need at least 1 h of history before scoring
-MAD_FLOOR = 1.0         # zero-MAD guard: robust scale is never below 1 line
+LOOKBACK = 288
+WARMUP = 12
+MAD_FLOOR = 1.0
 Z_THRESHOLD = 3.5
 IF_PERCENTILE = 99
 FEATURES = ["total", "errors", "error_rate", "unique_templates", "new_templates"]
-RATE_RATIO, RATE_DELTA = 1.5, 0.05   # check (c): rate >= max(1.5 x baseline, baseline + 5 points)
+RATE_RATIO, RATE_DELTA = 1.5, 0.05
 COVERAGE_MIN_RATIO = 2.0
 EPISODE_GAP = pd.Timedelta("60min")
 LEAD = pd.Timedelta("60min")
@@ -23,7 +21,6 @@ SEV_RANK = {"FATAL": 0, "FAILURE": 1, "SEVERE": 2, "ERROR": 3}
 METRIC = "error-like lines per 5-min window"
 
 
-# ---------------------------------------------------------------- detectors
 def robust_z(win, threshold):
     x = win["errors"].astype(float)
     past = x.shift(1).rolling(LOOKBACK, min_periods=WARMUP)
@@ -43,18 +40,17 @@ def isolation_forest(win):
     train = (win["split"] == "train").to_numpy()
     X = win[FEATURES].to_numpy(dtype=float)
     model = IsolationForest(n_estimators=200, random_state=42).fit(X[train])
-    score = -model.score_samples(X)          # higher = more anomalous
+    score = -model.score_samples(X)
     thr = float(np.percentile(score[train], IF_PERCENTILE))
     win["iforest_score"] = score
     win["if_flag"] = score > thr
     return win, thr
 
 
-# ---------------------------------------------------------------- Skeptic
 def skeptic(win, z_thr, if_thr):
     cand = win["z_flag"] | win["if_flag"]
     run_id = (cand != cand.shift()).cumsum()
-    win["run_len"] = np.where(cand, win.groupby(run_id).cumcount() + 1, 0)  # flagged windows ending here
+    win["run_len"] = np.where(cand, win.groupby(run_id).cumcount() + 1, 0)
     c = win[cand].copy()
     rate_thr = np.maximum(RATE_RATIO * c["baseline_error_rate"], c["baseline_error_rate"] + RATE_DELTA)
     checks = {
@@ -81,8 +77,6 @@ def skeptic(win, z_thr, if_thr):
     passed = {k: c[f"{k}_result"] == "PASS" for k in checks}
     n_pass = sum(p.astype(int) for p in passed.values())
     confirm = passed["a_agree"] | (passed["b_persist"] & passed["c_rate_rose"])
-    # CONFIRM per the rule; WATCH when at least one check passes (so more evidence never lowers
-    # the verdict); REJECT otherwise; a window with FATAL lines is never rejected.
     c["verdict"] = np.where(confirm, "CONFIRM", np.where(n_pass >= 1, "WATCH", "REJECT"))
     c.loc[(c["verdict"] == "REJECT") & (c["fatal"] > 0), "verdict"] = "WATCH"
     c["checks_passed"] = n_pass
@@ -91,7 +85,6 @@ def skeptic(win, z_thr, if_thr):
     return c
 
 
-# ---------------------------------------------------------------- evidence
 def attach_evidence(c, df, data_path):
     w = df["timestamp"].dt.floor(WINDOW)
     sel = df[w.isin(set(c["window_start"]))].assign(w=w)
@@ -136,9 +129,7 @@ def anomalies_table(c):
     return out.reset_index(drop=True)
 
 
-# ---------------------------------------------------------------- episodes and early signals
 def episodes(df):
-    """Group alert lines (label != '-') into episodes; a new one starts after 60 min without alerts."""
     t = df.loc[df["label"] != "-", "timestamp"].sort_values().reset_index(drop=True)
     if t.empty:
         return pd.DataFrame(columns=["start", "end", "alert_lines"])
@@ -153,7 +144,7 @@ def early_signals(df, t_train_end, data_path, min_count=20, top=10):
     starts = eps["start"].to_numpy()
     normal = tr[tr["label"] == "-"]
     nt = normal["timestamp"].to_numpy()
-    i = np.searchsorted(starts, nt, side="right")          # next episode start strictly after the line
+    i = np.searchsorted(starts, nt, side="right")
     has_next = i < len(starts)
     nxt = np.where(has_next, starts[np.minimum(i, len(starts) - 1)], np.datetime64("NaT"))
     lead = nxt - nt
@@ -170,9 +161,7 @@ def early_signals(df, t_train_end, data_path, min_count=20, top=10):
     sig = sig[sig["pre_count"] >= min_count].copy()
     sig["rate_pre_per_hour"] = sig["pre_count"] / pre_hours
     sig["rate_other_per_hour"] = sig["other_count"] / other_hours
-    sig["ratio"] = sig["rate_pre_per_hour"] / ((sig["other_count"] + 1) / other_hours)  # +1 smoothing
-    # Two rankings: the brief's top 10 by ratio, and the top 10 by how many episodes a template precedes
-    # (ratio >= COVERAGE_MIN_RATIO), because a high ratio can come from a single episode.
+    sig["ratio"] = sig["rate_pre_per_hour"] / ((sig["other_count"] + 1) / other_hours)
     by_ratio = sig.sort_values("ratio", ascending=False).head(top).assign(ranking="by_ratio")
     by_cov = (sig[sig["ratio"] >= COVERAGE_MIN_RATIO]
               .sort_values(["episodes_with_signal", "ratio"], ascending=False).head(top)
@@ -193,7 +182,6 @@ def early_signals(df, t_train_end, data_path, min_count=20, top=10):
     return sig, meta
 
 
-# ---------------------------------------------------------------- evaluation
 def _scores(flag, truth, days):
     tp = int((flag & truth).sum()); fp = int((flag & ~truth).sum()); fn = int((~flag & truth).sum())
     p = tp / (tp + fp) if tp + fp else 0.0
@@ -206,7 +194,7 @@ def _scores(flag, truth, days):
 
 def evaluate(win, df, t_train_end):
     w = df.loc[df["label"] != "-", "timestamp"].dt.floor(WINDOW).value_counts()
-    win["alert_lines"] = win["window_start"].map(w).fillna(0).astype(int)   # evaluation only
+    win["alert_lines"] = win["window_start"].map(w).fillna(0).astype(int)
     test = win[win["split"] == "test"]
     truth = test["alert_lines"] > 0
     days = len(test) * 5 / 1440
@@ -231,7 +219,6 @@ def evaluate(win, df, t_train_end):
                 leads.append((s - before["window_start"].min()) / pd.Timedelta("1min"))
             if ((alarm["window_end"] > s) & (alarm["window_start"] <= e)).any():
                 during += 1
-        # chance level: share of test windows that have an alarm somewhere in the 60 min before them
         a = win["verdict"].isin(verdicts).astype(int)
         chance = a.rolling(int(LEAD / pd.Timedelta(WINDOW))).max().shift(1)[win["split"] == "test"].mean()
         episode[name] = {
@@ -247,9 +234,7 @@ def evaluate(win, df, t_train_end):
             "window_level": windows, "episode_level": episode}
 
 
-# ---------------------------------------------------------------- stage runner
 def run(sent, z_threshold=Z_THRESHOLD, out="outputs"):
-    """Steps 6-11. Reads Sentinel's files, writes anomalies/early signals/evaluation, returns a summary."""
     out = Path(out)
     f = sent["files"]
     n = sent["lines_read"]

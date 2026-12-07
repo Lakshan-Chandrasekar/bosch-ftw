@@ -1,4 +1,3 @@
-"""LogPulse Day 1 dashboard.  streamlit run app.py"""
 import json
 from pathlib import Path
 
@@ -211,7 +210,6 @@ with tabs["Agents"]:
 
 @st.cache_data
 def explore(mtime, t0, t1, components, levels):
-    """Read only the matching rows from structured_logs.parquet (filters pushed down to pyarrow)."""
     import pyarrow.compute as pc
     import pyarrow.dataset as ds
     f = (ds.field("timestamp") >= pd.Timestamp(t0)) & (ds.field("timestamp") <= pd.Timestamp(t1))
