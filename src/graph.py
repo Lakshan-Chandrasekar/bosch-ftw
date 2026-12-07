@@ -112,6 +112,16 @@ def _pct(x):
     return f"{x:.1%}"
 
 
+def _lead_verdict(m, n):
+    if m["share"] <= m["chance_share_random_time"]:
+        return (f"That is not better than chance: the detectors react during episodes "
+                f"({m['episodes_with_alarm_during_episode']} of {n} had an alarm during the episode) rather than "
+                f"before them, so they do not yet give early warning.")
+    if n < 30:
+        return f"That is above chance, but with only {n} episodes it is weak evidence."
+    return "That is above chance."
+
+
 def summary_md(f):
     e, ev, v = f["dataset"], f["evaluation"], f["verdicts"]
     L = [f"# LogPulse Day 1 summary ({f['run'] or 'no data processed'})", ""]
@@ -123,7 +133,8 @@ def summary_md(f):
         lvl = e["level_counts"]
         L += ["## Dataset explored", "",
               f"BGL (BlueGene/L supercomputer logs, Loghub), {f['run']}: {e['parsed_lines']:,} lines parsed, "
-              f"{e['quarantined_lines']:,} quarantined. Time span {e['time_start'][:16]} to {e['time_end'][:16]} "
+              f"{e['quarantined_lines']:,} quarantined, {e.get('repaired_lines_missing_type', 0):,} repaired "
+              f"(missing type field). Time span {e['time_start'][:16]} to {e['time_end'][:16]} "
               f"({e['time_range_days']} days), {e['unique_nodes']:,} distinct nodes. "
               f"The first 60% of the time range (until {e['train_end'][:16]}) is training, the last 40% is test.", "",
               "## Key patterns", "",
@@ -156,12 +167,23 @@ def summary_md(f):
         es = ev["early_signals"]
         L += ["## Early signals (training period only)", "",
               f"{es['train_episodes']} alert episodes in training. For each template we compare how often it "
-              f"appears in normal lines during the 60 minutes before an episode vs the rest of training.", "",
-              "| Template | Ratio | Before | Elsewhere | Episodes preceded |", "|---|---|---|---|---|"]
-        for t in f["top_signals"][:5]:
-            L.append(f"| `{t['template'][:80]}` | x{t['ratio']} | {t['pre_count']:,} | {t['other_count']:,} | "
-                     f"{t['episodes_with_signal']}/{t['episodes_total']} |")
-        L.append("")
+              f"appears in normal lines during the 60 minutes before an episode vs the rest of training "
+              f"(minimum {es['min_count']} occurrences).", ""]
+        for ranking, title in [("by_ratio", "Highest ratio"),
+                               ("by_episode_coverage", f"Precede the most episodes (ratio >= {es['coverage_min_ratio']})")]:
+            rows = [t for t in f["top_signals"] if t["ranking"] == ranking][:5]
+            if not rows:
+                continue
+            L += [f"**{title}**", "", "| Template | Ratio | Before | Elsewhere | Episodes preceded |",
+                  "|---|---|---|---|---|"]
+            L += [f"| `{t['template'][:80]}` | x{t['ratio']} | {t['pre_count']:,} | {t['other_count']:,} | "
+                  f"{t['episodes_with_signal']}/{t['episodes_total']} |" for t in rows]
+            L.append("")
+        top_ratio = [t for t in f["top_signals"] if t["ranking"] == "by_ratio"]
+        widest = max(t["episodes_with_signal"] for t in top_ratio)
+        L += [f"The top-{len(top_ratio)} templates by ratio each precede at most {widest} of "
+              f"{es['train_episodes']} episodes, so a high ratio often reflects one episode rather than a general "
+              f"warning. The coverage ranking shows which templates recur before many episodes.", ""]
     if ev.get("window_level"):
         wl, el = ev["window_level"], ev["episode_level"]
         b, a = wl["either detector (before Skeptic)"], wl["Skeptic CONFIRM"]
@@ -177,8 +199,7 @@ def summary_md(f):
               f"Early warning: {cw['episodes_with_alarm_in_60min_before']} of {el['test_episodes']} test episodes "
               f"had a CONFIRM or WATCH alarm in the 60 minutes before they started "
               f"(median lead {cw['median_lead_minutes']} min). At a random time the chance of such an alarm is "
-              f"{_pct(cw['chance_share_random_time'])}. With only {el['test_episodes']} episodes this is weak evidence.",
-              ""]
+              f"{_pct(cw['chance_share_random_time'])}. " + _lead_verdict(cw, el["test_episodes"]), ""]
     L += ["## What to investigate on Day 2", ""]
     cn = f.get("confirm_nodes", {})
     if cn.get("distinct"):
@@ -186,10 +207,11 @@ def summary_md(f):
                  "lists; most frequent " + ", ".join(f"{n} ({k})" for n, k in cn["most_common"]) +
                  ". Check whether failures spread within a rack/midplane (R..-M..) and in what order.")
     if f["top_signals"]:
-        t = f["top_signals"][0]
+        cov = [t for t in f["top_signals"] if t["ranking"] == "by_episode_coverage"] or f["top_signals"]
+        t = cov[0]
         L.append(f"- Prediction: use counts of the early-signal templates in the trailing hour as features "
-                 f"(the strongest, `{t['template'][:60]}`, is x{t['ratio']} more frequent before episodes) and "
-                 "test whether they raise the pre-episode hit rate above chance.")
+                 f"(e.g. `{t['template'][:60]}`: x{t['ratio']}, before {t['episodes_with_signal']} of "
+                 f"{t['episodes_total']} training episodes) and test whether they beat the chance rate.")
     if e and "full" not in (f["run"] or ""):
         L.append("- Re-run on the full file (`python run_day1.py --full`) to get many more test episodes.")
     L += ["", "## Agent run", ""] + errs + [""]

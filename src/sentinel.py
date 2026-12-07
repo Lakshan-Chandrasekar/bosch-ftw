@@ -17,6 +17,7 @@ LINE_RE = re.compile(
 )
 TS_FMT = "%Y-%m-%d-%H.%M.%S.%f"
 ERROR_LEVELS = ["FATAL", "ERROR", "SEVERE", "FAILURE"]
+LEVELS = ["INFO", "WARNING"] + ERROR_LEVELS
 WINDOW = "5min"
 TRAIN_FRACTION = 0.6
 CHUNK = 250_000
@@ -69,9 +70,19 @@ def fetch_lines(path, line_nos):
 def _frame(rows):
     c = pd.DataFrame(rows, columns=["line_no", "label", "ts", "node", "type", "component", "level", "message", "raw"])
     c["timestamp"] = pd.to_datetime(c["ts"], format=TS_FMT, errors="coerce")
-    bad = c[c["timestamp"].isna()]
-    q = pd.DataFrame({"line_no": bad["line_no"], "reason": "bad_timestamp", "raw": bad["raw"]})
-    c = c[c["timestamp"].notna()].drop(columns=["ts", "raw"])
+    # Some lines lack the type field ("... KERNEL FATAL Kill job ..."): shift the fields back and count them.
+    odd = ~c["level"].isin(LEVELS)
+    fix = odd & c["component"].isin(LEVELS)
+    c.loc[fix, "message"] = (c.loc[fix, "level"] + " " + c.loc[fix, "message"]).str.strip()
+    c.loc[fix, "level"] = c.loc[fix, "component"]
+    c.loc[fix, "component"] = c.loc[fix, "type"]
+    c.loc[fix, "type"] = "MISSING"
+    c["repaired"] = fix
+    bad_ts, bad_lvl = c["timestamp"].isna(), odd & ~fix
+    q = pd.concat([pd.DataFrame({"line_no": c.loc[bad_ts, "line_no"], "reason": "bad_timestamp", "raw": c.loc[bad_ts, "raw"]}),
+                   pd.DataFrame({"line_no": c.loc[bad_lvl & ~bad_ts, "line_no"], "reason": "fields_shifted_or_corrupt",
+                                 "raw": c.loc[bad_lvl & ~bad_ts, "raw"]})])
+    c = c[~bad_ts & ~bad_lvl].drop(columns=["ts", "raw"])
     for col in ["label", "node", "type", "component", "level"]:
         c[col] = c[col].astype("category")
     return c, q
@@ -180,6 +191,7 @@ def eda(df, quar, cat, lines_read, label):
         "parsed_lines": int(len(df)),
         "quarantined_lines": int(len(quar)),
         "quarantine_reasons": _counts(quar["reason"]) if len(quar) else {},
+        "repaired_lines_missing_type": int(df["repaired"].sum()),
         "time_start": str(t0),
         "time_end": str(t1),
         "time_range_days": round((t1 - t0) / pd.Timedelta("1D"), 2),

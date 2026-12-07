@@ -1,81 +1,81 @@
 {
-  "test_days": 4.3,
-  "test_windows": 1239,
-  "abnormal_test_windows": 91,
-  "abnormal_share": 0.073,
+  "test_days": 85.87,
+  "test_windows": 24731,
+  "abnormal_test_windows": 317,
+  "abnormal_share": 0.013,
   "window_level": {
     "z-score alone": {
-      "alarms": 103,
-      "true_positives": 90,
-      "false_positives": 13,
-      "false_negatives": 1,
-      "precision": 0.874,
-      "recall": 0.989,
-      "f1": 0.928,
-      "false_alarms_per_day": 3.02
+      "alarms": 500,
+      "true_positives": 263,
+      "false_positives": 237,
+      "false_negatives": 54,
+      "precision": 0.526,
+      "recall": 0.83,
+      "f1": 0.644,
+      "false_alarms_per_day": 2.76
     },
     "Isolation Forest alone": {
-      "alarms": 93,
-      "true_positives": 87,
-      "false_positives": 6,
-      "false_negatives": 4,
-      "precision": 0.935,
-      "recall": 0.956,
-      "f1": 0.946,
-      "false_alarms_per_day": 1.39
+      "alarms": 188,
+      "true_positives": 138,
+      "false_positives": 50,
+      "false_negatives": 179,
+      "precision": 0.734,
+      "recall": 0.435,
+      "f1": 0.547,
+      "false_alarms_per_day": 0.58
     },
     "either detector (before Skeptic)": {
-      "alarms": 103,
-      "true_positives": 90,
-      "false_positives": 13,
-      "false_negatives": 1,
-      "precision": 0.874,
-      "recall": 0.989,
-      "f1": 0.928,
-      "false_alarms_per_day": 3.02
+      "alarms": 516,
+      "true_positives": 263,
+      "false_positives": 253,
+      "false_negatives": 54,
+      "precision": 0.51,
+      "recall": 0.83,
+      "f1": 0.631,
+      "false_alarms_per_day": 2.95
     },
     "Skeptic CONFIRM": {
-      "alarms": 96,
-      "true_positives": 88,
-      "false_positives": 8,
-      "false_negatives": 3,
-      "precision": 0.917,
-      "recall": 0.967,
-      "f1": 0.941,
-      "false_alarms_per_day": 1.86
+      "alarms": 250,
+      "true_positives": 166,
+      "false_positives": 84,
+      "false_negatives": 151,
+      "precision": 0.664,
+      "recall": 0.524,
+      "f1": 0.586,
+      "false_alarms_per_day": 0.98
     },
     "Skeptic CONFIRM or WATCH": {
-      "alarms": 103,
-      "true_positives": 90,
-      "false_positives": 13,
-      "false_negatives": 1,
-      "precision": 0.874,
-      "recall": 0.989,
-      "f1": 0.928,
-      "false_alarms_per_day": 3.02
+      "alarms": 509,
+      "true_positives": 263,
+      "false_positives": 246,
+      "false_negatives": 54,
+      "precision": 0.517,
+      "recall": 0.83,
+      "f1": 0.637,
+      "false_alarms_per_day": 2.86
     }
   },
   "episode_level": {
-    "test_episodes": 7,
+    "test_episodes": 189,
     "CONFIRM or WATCH": {
-      "episodes_with_alarm_in_60min_before": 3,
-      "share": 0.429,
-      "median_lead_minutes": 26.3,
-      "episodes_with_alarm_during_episode": 6,
-      "chance_share_random_time": 0.155
+      "episodes_with_alarm_in_60min_before": 17,
+      "share": 0.09,
+      "median_lead_minutes": 35.3,
+      "episodes_with_alarm_during_episode": 165,
+      "chance_share_random_time": 0.147
     },
     "CONFIRM": {
-      "episodes_with_alarm_in_60min_before": 1,
-      "share": 0.143,
-      "median_lead_minutes": 39.4,
-      "episodes_with_alarm_during_episode": 6,
-      "chance_share_random_time": 0.14
+      "episodes_with_alarm_in_60min_before": 3,
+      "share": 0.016,
+      "median_lead_minutes": 41.2,
+      "episodes_with_alarm_during_episode": 116,
+      "chance_share_random_time": 0.087
     }
   },
-  "run": "first 500,000 lines",
-  "lines_read": 500000,
+  "run": "full file, 4,747,963 lines",
+  "lines_read": 4747963,
   "z_threshold": 3.5,
-  "iforest_threshold_p99_train": 0.7606,
+  "iforest_threshold_p99_train": 0.745,
   "iforest_features": [
     "total",
     "errors",
@@ -83,21 +83,22 @@
     "unique_templates",
     "new_templates"
   ],
-  "candidates": 155,
+  "candidates": 1803,
   "verdicts_all": {
-    "CONFIRM": 116,
-    "WATCH": 39,
-    "REJECT": 0
+    "CONFIRM": 788,
+    "WATCH": 1002,
+    "REJECT": 13
   },
   "verdicts_test": {
-    "CONFIRM": 96,
-    "WATCH": 7,
-    "REJECT": 0
+    "CONFIRM": 250,
+    "WATCH": 259,
+    "REJECT": 7
   },
   "early_signals": {
-    "train_episodes": 16,
-    "pre_window_hours": 16.0,
-    "other_train_hours": 138.9,
-    "min_count": 20
+    "train_episodes": 343,
+    "pre_window_hours": 343.0,
+    "other_train_hours": 2748.4,
+    "min_count": 20,
+    "coverage_min_ratio": 2.0
   }
 }

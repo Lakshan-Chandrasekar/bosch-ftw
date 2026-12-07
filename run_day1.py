@@ -19,6 +19,7 @@ def stage_a_numbers(s):
         ("Run", e["run"]),
         ("Lines read", f"{e['lines_read']:,}"),
         ("Parsed / quarantined", f"{e['parsed_lines']:,} / {e['quarantined_lines']:,} {e['quarantine_reasons']}"),
+        ("Parsed lines repaired (missing type field)", f"{e['repaired_lines_missing_type']:,}"),
         ("Time range", f"{e['time_start']} -> {e['time_end']} ({e['time_range_days']} days)"),
         ("Train/test split at", f"{e['train_end']} (first 60% of time = train)"),
         ("Unique nodes", f"{e['unique_nodes']:,}"),
@@ -63,9 +64,11 @@ def stage_b_numbers(p):
                      f"alarm during episode {m['episodes_with_alarm_during_episode']}"))
     rows.append(("Early signals: training episodes / pre-window hours / other hours",
                  f"{es['train_episodes']} / {es['pre_window_hours']} / {es['other_train_hours']}"))
-    for i, s in enumerate(p["top_signals"], 1):
-        rows.append((f"Signal {i}", f"x{s['ratio']} | before={s['pre_count']} other={s['other_count']} | "
-                                    f"{s['episodes_with_signal']}/{s['episodes_total']} episodes | {s['template'][:90]}"))
+    for ranking in ["by_ratio", "by_episode_coverage"]:
+        for i, s in enumerate([s for s in p["top_signals"] if s["ranking"] == ranking], 1):
+            rows.append((f"Signal {ranking} {i}",
+                         f"x{s['ratio']} | before={s['pre_count']} other={s['other_count']} | "
+                         f"{s['episodes_with_signal']}/{s['episodes_total']} episodes | {s['template'][:90]}"))
     for i, a in enumerate(p["top_confirmed"], 1):
         rows.append((f"Top CONFIRM {i}", f"{a['time_start']} observed={a['observed']} baseline={a['baseline']} "
                                          f"z={a['z_score']} iforest={a['iforest_score']} {a['evidence_ids']}"))

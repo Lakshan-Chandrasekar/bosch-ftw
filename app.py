@@ -44,7 +44,7 @@ evaluation = load_json("evaluation.json")
 anoms = parquet("anomalies.parquet")
 signals = parquet("early_signals.parquet")
 findings = load_json("findings.json")
-tab_names = ["Exploration", "Anomalies", "Early Signals", "Evaluation", "Agents"]
+tab_names = ["Exploration", "Anomalies", "Early Signals", "Evaluation", "Agents", "Log Explorer"]
 tabs = dict(zip(tab_names, st.tabs(tab_names)))
 
 with tabs["Exploration"]:
@@ -124,11 +124,18 @@ with tabs["Early Signals"]:
                     f"({es['pre_window_hours']} h in total) are compared with the rest of training "
                     f"({es['other_train_hours']} h). Ratio = rate before / rate elsewhere (+1 smoothing), "
                     f"minimum {es['min_count']} occurrences.")
-        st.dataframe(signals[["template", "ratio", "pre_count", "other_count", "episodes_with_signal",
-                              "episodes_total", "median_minutes_before"]], hide_index=True)
-        for r in signals.itertuples():
-            with st.expander(f"x{r.ratio:.1f}  {r.template}"):
-                st.code("\n".join(f"{i}  {line}" for i, line in zip(r.example_ids, r.example_lines)), language=None)
+        cols = ["template", "ratio", "pre_count", "other_count", "episodes_with_signal", "episodes_total",
+                "median_minutes_before"]
+        for ranking, title in [("by_ratio", "Top 10 by ratio"),
+                               ("by_episode_coverage",
+                                f"Top 10 by episodes preceded (ratio >= {es.get('coverage_min_ratio', 2)})")]:
+            part = signals[signals["ranking"] == ranking] if "ranking" in signals else signals
+            st.subheader(title)
+            st.dataframe(part[cols], hide_index=True)
+            for r in part.itertuples():
+                with st.expander(f"x{r.ratio:.1f} · {r.episodes_with_signal}/{r.episodes_total} episodes · {r.template}"):
+                    st.code("\n".join(f"{i}  {line}" for i, line in zip(r.example_ids, r.example_lines)),
+                            language=None)
 
 with tabs["Evaluation"]:
     if evaluation is None:
@@ -200,3 +207,47 @@ with tabs["Agents"]:
         summary = OUT / "summary.md"
         if summary.exists():
             st.markdown(summary.read_text(encoding="utf-8"))
+
+
+@st.cache_data
+def explore(mtime, t0, t1, components, levels):
+    """Read only the matching rows from structured_logs.parquet (filters pushed down to pyarrow)."""
+    import pyarrow.compute as pc
+    import pyarrow.dataset as ds
+    f = (ds.field("timestamp") >= pd.Timestamp(t0)) & (ds.field("timestamp") <= pd.Timestamp(t1))
+    if components:
+        f &= pc.is_in(ds.field("component").cast("string"), pa_array(components))
+    if levels:
+        f &= pc.is_in(ds.field("level").cast("string"), pa_array(levels))
+    cols = ["evidence_id", "timestamp", "node", "component", "level", "message", "template_id", "label"]
+    return ds.dataset(OUT / "structured_logs.parquet").to_table(filter=f, columns=cols).to_pandas()
+
+
+def pa_array(values):
+    import pyarrow as pa
+    return pa.array(list(values), type=pa.string())
+
+
+with tabs["Log Explorer"]:
+    if not (OUT / "structured_logs.parquet").exists():
+        st.warning("Run python run_day1.py first.")
+    else:
+        t0, t1 = pd.Timestamp(eda["time_start"]).floor("h"), pd.Timestamp(eda["time_end"]).ceil("h")
+        c = st.columns(2)
+        start = c[0].date_input("From", t0.date(), min_value=t0.date(), max_value=t1.date())
+        end = c[1].date_input("To (inclusive)", t0.date() + pd.Timedelta("1D") if t1 - t0 > pd.Timedelta("1D")
+                              else t1.date(), min_value=t0.date(), max_value=t1.date())
+        c = st.columns(4)
+        comps = c[0].multiselect("Component", list(eda["component_counts"]))
+        levels = c[1].multiselect("Level", list(eda["level_counts"]))
+        node = c[2].text_input("Node starts with", placeholder="e.g. R30-M0 or R30-M0-N9-C:J16-U01")
+        text = c[3].text_input("Message contains")
+        mtime = (OUT / "structured_logs.parquet").stat().st_mtime
+        rows = explore(mtime, str(pd.Timestamp(start)), str(pd.Timestamp(end) + pd.Timedelta("1D")),
+                       tuple(comps), tuple(levels))
+        if node:
+            rows = rows[rows["node"].astype(str).str.startswith(node)]
+        if text:
+            rows = rows[rows["message"].str.contains(text, case=False, regex=False)]
+        st.markdown(f"**{len(rows):,}** matching lines ({eda['run']}); showing the first 1,000.")
+        st.dataframe(rows.head(1000), hide_index=True, height=480)

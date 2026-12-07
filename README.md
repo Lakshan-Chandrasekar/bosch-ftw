@@ -39,7 +39,12 @@ python run_day1.py --z-threshold 4.0  # change the robust z-score threshold (def
 streamlit run app.py                  # dashboard at http://localhost:8501
 ```
 
-Each run prints "NUMBERS FOR THE JUDGES" blocks and overwrites `outputs/`.
+Each run prints "NUMBERS FOR THE JUDGES" blocks and overwrites `outputs/`. The committed `outputs/` come from
+`python run_day1.py --full` (4,747,963 lines, about 75 s on a laptop; the 500,000-line default takes about 7 s).
+
+Dashboard tabs: Exploration (EDA numbers and charts), Anomalies (verdicts, check results, evidence lines),
+Early Signals, Evaluation (metrics, before/after Skeptic), Agents (flow diagram, status/runtime, summary),
+Log Explorer (filter by time, component, level, node prefix, message text).
 
 ## How it works
 

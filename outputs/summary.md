@@ -1,24 +1,44 @@
-# LogPulse Day 1 summary (first 500,000 lines)
+# LogPulse Day 1 summary (full file, 4,747,963 lines)
 
 ## Dataset explored
 
-BGL (BlueGene/L supercomputer logs, Loghub), first 500,000 lines: 500,000 lines parsed, 0 quarantined. Time span 2005-06-03 15:42 to 2005-06-14 09:53 (10.76 days), 33,312 distinct nodes. The first 60% of the time range (until 2005-06-10 02:37) is training, the last 40% is test.
+BGL (BlueGene/L supercomputer logs, Loghub), full file, 4,747,963 lines: 4,747,953 lines parsed, 10 quarantined, 306 repaired (missing type field). Time span 2005-06-03 15:42 to 2006-01-04 08:00 (214.68 days), 69,252 distinct nodes. The first 60% of the time range (until 2005-10-10 11:05) is training, the last 40% is test.
 
 ## Key patterns
 
-- Severity is skewed: FATAL 266,729 lines vs INFO 233,147. 59,882 of 266,729 FATAL lines are labelled normal, so a FATAL level alone does not mean an alert.
-- Alerts: 206,847 alert lines vs 293,153 normal; categories KERNDTLB 152,659, KERNSTOR 50,864, APPREAD 3,181, KERNRTSP 133, KERNMC 10.
-- Bursty traffic: 2,491 of 3,099 five-minute windows are empty.
-- Drain3 reduces 500,000 lines to 159 templates (3144.7 lines per template). Most frequent: `generating core.<NUM>` (189,334); `data TLB error interrupt` (152,659); `data storage interrupt` (50,864).
-- Nodes with most FATAL/ERROR/SEVERE/FAILURE lines: R30-M0-N9-C:J16-U01 (152,229), R33-M1-ND-C:J15-U11 (123), R22-M0-N7-C:J09-U01 (114), R22-M0-N7-C:J04-U01 (114), R22-M0-N7-C:J08-U01 (76).
+- Severity is skewed: FATAL 855,501 lines vs INFO 3,735,813. 507,103 of 855,501 FATAL lines are labelled normal, so a FATAL level alone does not mean an alert.
+- Alerts: 348,460 alert lines vs 4,399,493 normal; categories KERNDTLB 152,734, KERNSTOR 63,491, APPSEV 49,651, KERNMNTF 31,531, KERNTERM 23,338, KERNREC 6,145, APPREAD 5,983, KERNRTSP 3,983, APPRES 2,370, APPUNAV 2,048, APPTO 1,991, KERNMICRO 1,503, APPOUT 816, KERNMNT 720, APPBUSY 512, KERNMC 342, APPCHILD 320, KERNSOCK 209, KERNPOW 192, LINKIAP 166, APPALLOC 144, KERNSERV 94, MASABNORM 37, LINKDISC 24, KERNPAN 18, KERNCON 16, KERNNOETH 14, LINKPAP 14, MONPOW 12, APPTORUS 10, MASNORM 10, KERNPROG 5, KERNFLOAT 3, KERNRTSA 3, MMCS 3, LINKBLL 2, MONNULL 2, KERNBIT 1, KERNEXT 1, KERNTLBE 1, MONILL 1.
+- Bursty traffic: 47,335 of 61,829 five-minute windows are empty.
+- Drain3 reduces 4,747,953 lines to 808 templates (5876.2 lines per template). Most frequent: `generating core.<NUM>` (1,706,751); `iar <*> dear <*>` (442,966); `<NUM> double-hummer alignment exceptions` (295,764).
+- Nodes with most FATAL/ERROR/SEVERE/FAILURE lines: R30-M0-N9-C:J16-U01 (152,229), NULL (88,802), UNKNOWN_LOCATION (6,367), R71-M0-N4-C:J14-U01 (1,567), R12-M0-N0-C:J12-U01 (1,385).
 
 ## Top confirmed anomalies
 
-The detectors flagged 155 windows; the Skeptic returned CONFIRM 116, WATCH 39, REJECT 0. Back-to-back windows are grouped into incidents and the strongest window of each is shown.
+The detectors flagged 1803 windows; the Skeptic returned CONFIRM 788, WATCH 1002, REJECT 13. Back-to-back windows are grouped into incidents and the strongest window of each is shown.
 
-**1. 2005-06-14 09:50:00 to 2005-06-14 09:55:00** (test, incident 2005-06-14 09:30:00 to 2005-06-14 09:55:00 (5 windows)): 10,412 error-like lines vs a 24 h baseline median of 0.0; z = 10412.0, Isolation Forest score 0.819. Top nodes: R20-M1-N6-C:J02-U01 (2), R20-M1-N6-C:J02-U11 (2), R20-M1-N6-C:J03-U01 (2).
+**1. 2005-09-20 12:05:00 to 2005-09-20 12:10:00** (train, incident 2005-09-20 12:05:00 to 2005-09-20 12:20:00 (3 windows)): 42,272 error-like lines vs a 24 h baseline median of 0.0; z = 42272.0, Isolation Forest score 0.839. Top nodes: NULL (42271), UNKNOWN_LOCATION (1).
 
-Checks: a) PASS: both detectors flagged this window; b) PASS: 5 consecutive flagged window(s) up to and including this one; c) FAIL: error rate 100.0% vs 24h baseline 86.1% (volume, not rate); d) PASS: 10412 error-like lines, 10412 FATAL
+Checks: a) PASS: both detectors flagged this window; b) FAIL: 1 consecutive flagged window(s) up to and including this one; c) PASS: error rate 100.0% vs 24h baseline 51.5% (rose); d) PASS: 42272 error-like lines, 0 FATAL
+
+```
+L-03431639  - 1127243377 2005.09.20 UNKNOWN_LOCATION 2005-09-20-12.09.37.436302 UNKNOWN_LOCATION NULL DISCOVERY SEVERE While initializing service card iDo with LP of FF:F2:9F:15:1F:49:00:0D:60:EA:E0:B
+L-03395426  - 1127243158 2005.09.20 NULL 2005-09-20-12.05.58.880002 NULL RAS MMCS ERROR idoproxydb hit ASSERT condition: ASSERT expression=0 Source file=idotransportmgr.cpp Source line=1043 Function=i
+L-03412620  - 1127243221 2005.09.20 NULL 2005-09-20-12.07.01.639627 NULL RAS MMCS ERROR Ido packet timeout
+```
+
+**2. 2005-06-14 10:45:00 to 2005-06-14 10:50:00** (train, incident 2005-06-14 10:15:00 to 2005-06-14 11:35:00 (16 windows)): 17,770 error-like lines vs a 24 h baseline median of 0.0; z = 17770.0, Isolation Forest score 0.848. Top nodes: R26-M0-N1-C:J02-U01 (5), R26-M0-N1-C:J02-U11 (5), R26-M0-N1-C:J03-U01 (5).
+
+Checks: a) PASS: both detectors flagged this window; b) PASS: 7 consecutive flagged window(s) up to and including this one; c) FAIL: error rate 100.0% vs 24h baseline 93.8% (volume, not rate); d) PASS: 17770 error-like lines, 17770 FATAL
+
+```
+L-00627121  - 1118771100 2005.06.14 R27-M0-N0-C:J13-U01 2005-06-14-10.45.00.008819 R27-M0-N0-C:J13-U01 RAS KERNEL FATAL machine check enable..............0
+L-00627122  - 1118771100 2005.06.14 R21-M0-N7-C:J03-U01 2005-06-14-10.45.00.014327 R21-M0-N7-C:J03-U01 RAS KERNEL FATAL auxiliary processor.........................0
+L-00627695  - 1118771110 2005.06.14 R26-M0-NB-C:J09-U11 2005-06-14-10.45.10.515832 R26-M0-NB-C:J09-U11 RAS KERNEL FATAL floating pt ex mode 0 enable......0
+```
+
+**3. 2005-06-14 09:50:00 to 2005-06-14 09:55:00** (train, incident 2005-06-14 09:30:00 to 2005-06-14 10:05:00 (7 windows)): 17,193 error-like lines vs a 24 h baseline median of 0.0; z = 17193.0, Isolation Forest score 0.837. Top nodes: R20-M0-N0-C:J02-U01 (2), R20-M0-N0-C:J02-U11 (2), R20-M0-N0-C:J03-U01 (2).
+
+Checks: a) PASS: both detectors flagged this window; b) PASS: 5 consecutive flagged window(s) up to and including this one; c) FAIL: error rate 100.0% vs 24h baseline 86.1% (volume, not rate); d) PASS: 17193 error-like lines, 17193 FATAL
 
 ```
 L-00489589  KERNSTOR 1118767800 2005.06.14 R12-M0-NF-C:J04-U11 2005-06-14-09.50.00.015300 R12-M0-NF-C:J04-U11 RAS KERNEL FATAL data storage interrupt
@@ -26,7 +46,17 @@ L-00499667  - 1118767996 2005.06.14 R25-M0-N3-C:J09-U11 2005-06-14-09.53.16.4122
 L-00489590  KERNSTOR 1118767800 2005.06.14 R12-M0-NF-C:J02-U01 2005-06-14-09.50.00.042056 R12-M0-NF-C:J02-U01 RAS KERNEL FATAL data storage interrupt
 ```
 
-**2. 2005-06-13 17:45:00 to 2005-06-13 17:50:00** (test, incident 2005-06-13 17:35:00 to 2005-06-13 17:55:00 (4 windows)): 9,650 error-like lines vs a 24 h baseline median of 0.0; z = 9650.0, Isolation Forest score 0.818. Top nodes: R00-M0-N1-C:J02-U01 (1), R00-M0-N1-C:J02-U11 (1), R00-M0-N1-C:J03-U01 (1).
+**4. 2005-08-03 16:10:00 to 2005-08-03 16:15:00** (train, incident 2005-08-03 16:05:00 to 2005-08-03 16:20:00 (3 windows)): 14,912 error-like lines vs a 24 h baseline median of 0.0; z = 14912.0, Isolation Forest score 0.838. Top nodes: NULL (14906), UNKNOWN_LOCATION (6).
+
+Checks: a) PASS: both detectors flagged this window; b) PASS: 2 consecutive flagged window(s) up to and including this one; c) PASS: error rate 100.0% vs 24h baseline 44.5% (rose); d) PASS: 14912 error-like lines, 0 FATAL
+
+```
+L-02945425  - 1123110782 2005.08.03 UNKNOWN_LOCATION 2005-08-03-16.13.02.816854 UNKNOWN_LOCATION NULL DISCOVERY SEVERE While initializing service card iDo with LP of FF:F2:9F:15:1F:4A:00:0D:60:EA:E0:B
+L-02936311  - 1123110600 2005.08.03 NULL 2005-08-03-16.10.00.014841 NULL RAS MMCS ERROR idoproxydb hit ASSERT condition: ASSERT expression=0 Source file=idotransportmgr.cpp Source line=1043 Function=i
+L-02936334  - 1123110600 2005.08.03 NULL 2005-08-03-16.10.00.354411 NULL RAS MMCS ERROR Ido packet timeout
+```
+
+**5. 2005-06-13 17:45:00 to 2005-06-13 17:50:00** (train, incident 2005-06-13 17:35:00 to 2005-06-13 17:55:00 (4 windows)): 9,650 error-like lines vs a 24 h baseline median of 0.0; z = 9650.0, Isolation Forest score 0.822. Top nodes: R00-M0-N1-C:J02-U01 (1), R00-M0-N1-C:J02-U11 (1), R00-M0-N1-C:J03-U01 (1).
 
 Checks: a) PASS: both detectors flagged this window; b) PASS: 3 consecutive flagged window(s) up to and including this one; c) FAIL: error rate 100.0% vs 24h baseline 74.0% (volume, not rate); d) PASS: 9650 error-like lines, 9650 FATAL
 
@@ -36,72 +66,55 @@ L-00399355  - 1118709900 2005.06.13 R10-M0-N5-C:J03-U11 2005-06-13-17.45.00.0606
 L-00399356  - 1118709900 2005.06.13 R10-M0-N5-C:J07-U11 2005-06-13-17.45.00.087972 R10-M0-N5-C:J07-U11 RAS KERNEL FATAL instruction address: 0x00004ed8
 ```
 
-**3. 2005-06-14 09:15:00 to 2005-06-14 09:20:00** (test, incident 2005-06-14 09:05:00 to 2005-06-14 09:25:00 (4 windows)): 9,432 error-like lines vs a 24 h baseline median of 0.0; z = 9432.0, Isolation Forest score 0.818. Top nodes: R00-M0-N1-C:J02-U01 (1), R00-M0-N1-C:J02-U11 (1), R00-M0-N1-C:J03-U01 (1).
-
-Checks: a) PASS: both detectors flagged this window; b) PASS: 3 consecutive flagged window(s) up to and including this one; c) FAIL: error rate 100.0% vs 24h baseline 77.1% (volume, not rate); d) PASS: 9432 error-like lines, 9432 FATAL
-
-```
-L-00446184  - 1118765700 2005.06.14 R16-M1-N6-C:J04-U11 2005-06-14-09.15.00.012475 R16-M1-N6-C:J04-U11 RAS KERNEL FATAL instruction address: 0x00004ed8
-L-00446185  - 1118765700 2005.06.14 R16-M1-N6-C:J02-U01 2005-06-14-09.15.00.040103 R16-M1-N6-C:J02-U01 RAS KERNEL FATAL instruction address: 0x00004ed8
-L-00446186  - 1118765700 2005.06.14 R16-M1-N6-C:J02-U11 2005-06-14-09.15.00.068083 R16-M1-N6-C:J02-U11 RAS KERNEL FATAL instruction address: 0x00004ed8
-```
-
-**4. 2005-06-11 17:50:00 to 2005-06-11 17:55:00** (test, incident 2005-06-11 17:15:00 to 2005-06-11 23:40:00 (77 windows)): 2,133 error-like lines vs a 24 h baseline median of 0.0; z = 2133.0, Isolation Forest score 0.78. Top nodes: R30-M0-N9-C:J16-U01 (2133).
-
-Checks: a) PASS: both detectors flagged this window; b) PASS: 8 consecutive flagged window(s) up to and including this one; c) FAIL: error rate 100.0% vs 24h baseline 99.3% (volume, not rate); d) PASS: 2133 error-like lines, 2133 FATAL
-
-```
-L-00236089  KERNDTLB 1118537400 2005.06.11 R30-M0-N9-C:J16-U01 2005-06-11-17.50.00.035779 R30-M0-N9-C:J16-U01 RAS KERNEL FATAL data TLB error interrupt
-L-00236090  KERNDTLB 1118537400 2005.06.11 R30-M0-N9-C:J16-U01 2005-06-11-17.50.00.212396 R30-M0-N9-C:J16-U01 RAS KERNEL FATAL data TLB error interrupt
-L-00236091  KERNDTLB 1118537400 2005.06.11 R30-M0-N9-C:J16-U01 2005-06-11-17.50.00.322486 R30-M0-N9-C:J16-U01 RAS KERNEL FATAL data TLB error interrupt
-```
-
-**5. 2005-06-05 08:10:00 to 2005-06-05 08:15:00** (train, incident 2005-06-05 08:05:00 to 2005-06-05 08:15:00 (2 windows)): 2,045 error-like lines vs a 24 h baseline median of 0.0; z = 2045.0, Isolation Forest score 0.826. Top nodes: R32-M0-N0-C:J02-U01 (38), R32-M0-N0-C:J09-U01 (38), R32-M0-NC-C:J05-U01 (38).
-
-Checks: a) PASS: both detectors flagged this window; b) PASS: 2 consecutive flagged window(s) up to and including this one; c) PASS: error rate 73.7% vs 24h baseline 3.6% (rose); d) PASS: 2045 error-like lines, 2045 FATAL
-
-```
-L-00072535  KERNDTLB 1117984200 2005.06.05 R37-M0-N8-C:J11-U01 2005-06-05-08.10.00.787985 R37-M0-N8-C:J11-U01 RAS KERNEL FATAL data TLB error interrupt
-L-00073247  - 1117984220 2005.06.05 R36-M0-N2-C:J15-U01 2005-06-05-08.10.20.307642 R36-M0-N2-C:J15-U01 RAS KERNEL FATAL instruction address: 0x0000df30
-L-00073302  - 1117984221 2005.06.05 R36-M0-N2-C:J15-U01 2005-06-05-08.10.21.765689 R36-M0-N2-C:J15-U01 RAS KERNEL FATAL data address: 0x7c1b0040
-```
-
 ## Early signals (training period only)
 
-16 alert episodes in training. For each template we compare how often it appears in normal lines during the 60 minutes before an episode vs the rest of training.
+343 alert episodes in training. For each template we compare how often it appears in normal lines during the 60 minutes before an episode vs the rest of training (minimum 20 occurrences).
+
+**Highest ratio**
 
 | Template | Ratio | Before | Elsewhere | Episodes preceded |
 |---|---|---|---|---|
-| `<NUM> torus receiver <*> input pipe error(s) (dcr <HEX>) detected and corrected` | x101.2 | 338 | 28 | 5/16 |
-| `<NUM> tree receiver <NUM> in re-synch state event(s) (dcr <HEX>) detected` | x13.4 | 40 | 25 | 7/16 |
-| `ciod: Error loading <*> invalid or missing program image, No such file or direct` | x9.2 | 128 | 120 | 1/16 |
-| `CE sym <NUM>, at <HEX>, mask <HEX>` | x5.8 | 2,743 | 4,083 | 12/16 |
-| `ciod: pollControlDescriptors: Detected the debugger died.` | x4.4 | 38 | 74 | 3/16 |
+| `ciod: Unexpected eof at line <NUM> of node map file <*>` | x62.2 | 256 | 32 | 1/343 |
+| `ciod: Error loading <*> invalid or missing program image, <*> <*> <*>` | x34.1 | 17,008 | 3,992 | 2/343 |
+| `LinkCard is not fully functional` | x10.0 | 131 | 104 | 3/343 |
+| `While initializing <*> card iDo machine with LP of <*> caught java.io.IOExceptio` | x8.9 | 272 | 245 | 2/343 |
+| `LinkCard power module U58 is not accessible` | x8.7 | 156 | 142 | 3/343 |
+
+**Precede the most episodes (ratio >= 2.0)**
+
+| Template | Ratio | Before | Elsewhere | Episodes preceded |
+|---|---|---|---|---|
+| `suppressing further interrupts of same type` | x2.5 | 684 | 2,215 | 36/343 |
+| `critical input interrupt (unit=<HEX> bit=<HEX>): warning for <*> <*> wire` | x2.6 | 706 | 2,194 | 34/343 |
+| `Node card VPD check: <*> node in processor card slot <*> do not match. VPD ecid ` | x2.4 | 4,634 | 15,300 | 27/343 |
+| `EndServiceAction <NUM> performed upon <*> by <*>` | x4.9 | 65 | 105 | 20/343 |
+| `EndServiceAction is restarting the <*> in midplane <*> as part of Service Action` | x3.4 | 135 | 321 | 20/343 |
+
+The top-10 templates by ratio each precede at most 3 of 343 episodes, so a high ratio often reflects one episode rather than a general warning. The coverage ranking shows which templates recur before many episodes.
 
 ## How well it works (test period)
 
-Test period: 4.3 days, 91 of 1,239 windows (7.3%) contain alert lines.
+Test period: 85.87 days, 317 of 24,731 windows (1.3%) contain alert lines.
 
 | Detector | Precision | Recall | F1 | False alarms/day |
 |---|---|---|---|---|
-| z-score alone | 0.874 | 0.989 | 0.928 | 3.02 |
-| Isolation Forest alone | 0.935 | 0.956 | 0.946 | 1.39 |
-| either detector (before Skeptic) | 0.874 | 0.989 | 0.928 | 3.02 |
-| Skeptic CONFIRM | 0.917 | 0.967 | 0.941 | 1.86 |
-| Skeptic CONFIRM or WATCH | 0.874 | 0.989 | 0.928 | 3.02 |
+| z-score alone | 0.526 | 0.83 | 0.644 | 2.76 |
+| Isolation Forest alone | 0.734 | 0.435 | 0.547 | 0.58 |
+| either detector (before Skeptic) | 0.51 | 0.83 | 0.631 | 2.95 |
+| Skeptic CONFIRM | 0.664 | 0.524 | 0.586 | 0.98 |
+| Skeptic CONFIRM or WATCH | 0.517 | 0.83 | 0.637 | 2.86 |
 
-The Skeptic changes false alarms per day from 3.02 to 1.86 and recall from 0.989 to 0.967.
-Early warning: 3 of 7 test episodes had a CONFIRM or WATCH alarm in the 60 minutes before they started (median lead 26.3 min). At a random time the chance of such an alarm is 15.5%. With only 7 episodes this is weak evidence.
+The Skeptic changes false alarms per day from 2.95 to 0.98 and recall from 0.83 to 0.524.
+Early warning: 17 of 189 test episodes had a CONFIRM or WATCH alarm in the 60 minutes before they started (median lead 35.3 min). At a random time the chance of such an alarm is 14.7%. That is not better than chance: the detectors react during episodes (165 of 189 had an alarm during the episode) rather than before them, so they do not yet give early warning.
 
 ## What to investigate on Day 2
 
-- Correlation across nodes: CONFIRM windows name 63 distinct nodes in their top-3 lists; most frequent R30-M0-N9-C:J16-U01 (78), R00-M0-N0-I:J18-U01 (7), R00-M0-N0-I:J18-U11 (7), R00-M0-N4-I:J18-U01 (7), R00-M0-N1-C:J02-U01 (4). Check whether failures spread within a rack/midplane (R..-M..) and in what order.
-- Prediction: use counts of the early-signal templates in the trailing hour as features (the strongest, `<NUM> torus receiver <*> input pipe error(s) (dcr <HEX>) det`, is x101.2 more frequent before episodes) and test whether they raise the pre-episode hit rate above chance.
-- Re-run on the full file (`python run_day1.py --full`) to get many more test episodes.
+- Correlation across nodes: CONFIRM windows name 684 distinct nodes in their top-3 lists; most frequent R00-M0-N0-I:J18-U01 (128), R00-M0-N0-I:J18-U11 (126), R00-M0-N4-I:J18-U01 (112), R30-M0-N9-C:J16-U01 (78), R02-M1-N1 (34). Check whether failures spread within a rack/midplane (R..-M..) and in what order.
+- Prediction: use counts of the early-signal templates in the trailing hour as features (e.g. `suppressing further interrupts of same type`: x2.5, before 36 of 343 training episodes) and test whether they beat the chance rate.
 
 ## Agent run
 
-- **sentinel**: ok in 4.91 s
-- **pathologist**: ok in 1.44 s
+- **sentinel**: ok in 59.93 s
+- **pathologist**: ok in 13.53 s
 - **router**: ok in 0.0 s
-- **findings_detailed**: ok in 0.03 s
+- **findings_detailed**: ok in 0.04 s

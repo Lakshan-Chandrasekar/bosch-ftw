@@ -16,6 +16,7 @@ Z_THRESHOLD = 3.5
 IF_PERCENTILE = 99
 FEATURES = ["total", "errors", "error_rate", "unique_templates", "new_templates"]
 RATE_RATIO, RATE_DELTA = 1.5, 0.05   # check (c): rate >= max(1.5 x baseline, baseline + 5 points)
+COVERAGE_MIN_RATIO = 2.0
 EPISODE_GAP = pd.Timedelta("60min")
 LEAD = pd.Timedelta("60min")
 SEV_RANK = {"FATAL": 0, "FAILURE": 1, "SEVERE": 2, "ERROR": 3}
@@ -170,7 +171,13 @@ def early_signals(df, t_train_end, data_path, min_count=20, top=10):
     sig["rate_pre_per_hour"] = sig["pre_count"] / pre_hours
     sig["rate_other_per_hour"] = sig["other_count"] / other_hours
     sig["ratio"] = sig["rate_pre_per_hour"] / ((sig["other_count"] + 1) / other_hours)  # +1 smoothing
-    sig = sig.sort_values("ratio", ascending=False).head(top).reset_index()
+    # Two rankings: the brief's top 10 by ratio, and the top 10 by how many episodes a template precedes
+    # (ratio >= COVERAGE_MIN_RATIO), because a high ratio can come from a single episode.
+    by_ratio = sig.sort_values("ratio", ascending=False).head(top).assign(ranking="by_ratio")
+    by_cov = (sig[sig["ratio"] >= COVERAGE_MIN_RATIO]
+              .sort_values(["episodes_with_signal", "ratio"], ascending=False).head(top)
+              .assign(ranking="by_episode_coverage"))
+    sig = pd.concat([by_ratio, by_cov]).reset_index()
     tmpl = df.drop_duplicates("template_id").set_index("template_id")["template"].astype(str)
     sig.insert(1, "template", sig["template_id"].map(tmpl))
     ex = (pre[pre["template_id"].isin(sig["template_id"])].sort_values("line_no")
@@ -181,7 +188,8 @@ def early_signals(df, t_train_end, data_path, min_count=20, top=10):
     sig["example_lines"] = sig["template_id"].map(ex.groupby("template_id")["raw"].agg(list))
     sig["episodes_total"] = len(eps)
     meta = {"train_episodes": int(len(eps)), "pre_window_hours": round(pre_hours, 1),
-            "other_train_hours": round(other_hours, 1), "min_count": min_count}
+            "other_train_hours": round(other_hours, 1), "min_count": min_count,
+            "coverage_min_ratio": COVERAGE_MIN_RATIO}
     return sig, meta
 
 
@@ -286,7 +294,8 @@ def run(sent, z_threshold=Z_THRESHOLD, out="outputs"):
              "top_templates": list(r.top_templates)}
             for r in top.itertuples()],
         "top_signals": [
-            {"template": r.template, "ratio": round(float(r.ratio), 1), "pre_count": int(r.pre_count),
+            {"ranking": r.ranking, "template": r.template, "ratio": round(float(r.ratio), 1),
+             "pre_count": int(r.pre_count),
              "other_count": int(r.other_count), "episodes_with_signal": int(r.episodes_with_signal),
              "episodes_total": int(r.episodes_total), "example_ids": list(r.example_ids)}
             for r in signals.itertuples()],
