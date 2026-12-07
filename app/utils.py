@@ -52,3 +52,48 @@ def load_json(key: str):
 def load_parquet(key: str) -> pd.DataFrame:
     path = get_path(key)
     return _read_parquet(str(path), path.stat().st_mtime)
+
+
+def has_file(key: str) -> bool:
+    """True when the pipeline has already written this output."""
+    return get_cfg()["paths"][key].exists()
+
+
+def load_json_optional(key: str):
+    """Like load_json, but returns None (instead of stopping the page) when the file is missing."""
+    path = get_cfg()["paths"][key]
+    return _read_json(str(path), path.stat().st_mtime) if path.exists() else None
+
+
+def load_parquet_optional(key: str):
+    path = get_cfg()["paths"][key]
+    return _read_parquet(str(path), path.stat().st_mtime) if path.exists() else None
+
+
+def headline_numbers() -> dict:
+    """The three numbers of the pitch, always computed from saved files (never typed by hand).
+
+    1. lead time: median minutes of warning before an incident, TEST range, default budget
+    2. alert reduction: raw log lines -> confirmed anomalies -> forecast alerts per day
+    3. false alarms per day on the TEST range: Doctor alone vs after the Skeptic
+    """
+    cfg = get_cfg()
+    val = load_json("validation")
+    eda = load_json("eda_summary")
+    ev = load_json_optional("forecast_eval")
+    test = val["test_range"]
+    days = (pd.Timestamp(eda["last_timestamp"]) - pd.Timestamp(test["from"])).total_seconds() / 86400
+    rows = {r["name"]: r for r in test["rows"]}
+    out = {
+        "raw_lines": eda["total_lines"],
+        "confirmed": next(r for r in val["rows"] if r["name"] == "Skeptic: confirmed only")["episodes"],
+        "doctor_false_per_day": rows["Doctor (all flagged)"]["false_episodes"] / days,
+        "skeptic_false_per_day": rows["Skeptic: confirmed only"]["false_episodes"] / days,
+        "test_days": days,
+    }
+    if ev:
+        b = ev["horizons"][str(cfg["forecaster"]["main_horizon"])]["budgets"][str(cfg["forecaster"]["default_budget"])]
+        out.update(lead=b["median_lead_minutes"], recall=b["recall"], warned=b["warned"],
+                   incidents=b["incidents"], alerts_per_day=b["alerts_per_day"],
+                   forecast_false_per_day=b["false_alarms_per_day"])
+    return out
