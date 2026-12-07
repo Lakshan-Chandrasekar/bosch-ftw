@@ -40,7 +40,10 @@ st.title("LogPulse: BGL early warnings (Day 1)")
 st.caption(f"Run: **{eda['run']}** · {eda['time_start']} to {eda['time_end']} · "
            f"train = first 60% of time (until {eda['train_end']}), test = last 40%")
 
-tab_names = ["Exploration"]
+evaluation = load_json("evaluation.json")
+anoms = parquet("anomalies.parquet")
+signals = parquet("early_signals.parquet")
+tab_names = ["Exploration", "Anomalies", "Early Signals", "Evaluation"]
 tabs = dict(zip(tab_names, st.tabs(tab_names)))
 
 with tabs["Exploration"]:
@@ -75,3 +78,91 @@ with tabs["Exploration"]:
     if cat is not None:
         st.subheader("Template catalog")
         st.dataframe(cat, height=300)
+
+CHECKS = {"a_agree": "a) detectors agree", "b_persist": "b) persists >= 2 windows",
+          "c_rate_rose": "c) error rate rose", "d_errors": "d) error-like lines present"}
+
+with tabs["Anomalies"]:
+    if anoms is None:
+        st.warning("Run Stage B first.")
+    else:
+        vc = anoms["verdict"].value_counts()
+        c = st.columns(4)
+        c[0].metric("Candidate windows", len(anoms))
+        for col, v in zip(c[1:], ["CONFIRM", "WATCH", "REJECT"]):
+            col.metric(v, int(vc.get(v, 0)))
+        st.caption("Candidate = flagged by the robust z-score or Isolation Forest. Verdict: CONFIRM if (a), or (b) and (c); "
+                   "WATCH if at least one check passes; REJECT otherwise; windows with FATAL lines are never rejected.")
+        pick = st.multiselect("Verdict", ["CONFIRM", "WATCH", "REJECT"], default=["CONFIRM", "WATCH"])
+        view = anoms[anoms["verdict"].isin(pick)].sort_values("time_start")
+        table = view[["time_start", "split", "verdict", "observed", "baseline", "z_score", "iforest_score",
+                      "error_rate", "baseline_error_rate"] + [f"{k}_result" for k in CHECKS]].rename(
+            columns={f"{k}_result": v for k, v in CHECKS.items()})
+        table["top_nodes"] = view["top_nodes"].apply(lambda x: ", ".join(x))
+        st.dataframe(table, height=320)
+        if len(view):
+            when = st.selectbox("Inspect window", view["time_start"].astype(str).tolist())
+            r = view[view["time_start"].astype(str) == when].iloc[0]
+            st.markdown(f"**{r['verdict']}** · {r['time_start']} to {r['time_end']} · {r['metric']}: "
+                        f"observed **{r['observed']}** vs 24h baseline median **{r['baseline']}** · "
+                        f"z = {r['z_score']:.2f} · iforest = {r['iforest_score']:.3f}")
+            st.dataframe(pd.DataFrame([{"check": v, "measured": r[f"{k}_value"], "threshold": r[f"{k}_threshold"],
+                                        "result": r[f"{k}_result"], "reason": r[f"{k}_reason"]}
+                                       for k, v in CHECKS.items()]), hide_index=True)
+            st.markdown("**Evidence lines**")
+            st.code("\n".join(f"{i}  {line}" for i, line in zip(r["evidence_ids"], r["evidence_lines"])), language=None)
+            st.markdown("**Top templates:** " + " | ".join(r["top_templates"]))
+
+with tabs["Early Signals"]:
+    if signals is None:
+        st.warning("Run Stage B first.")
+    else:
+        es = evaluation["early_signals"]
+        st.markdown(f"Training period only. {es['train_episodes']} alert episodes (new episode after 60 min without "
+                    f"alerts). Template counts among **normal** lines in the 60 min before each episode start "
+                    f"({es['pre_window_hours']} h in total) are compared with the rest of training "
+                    f"({es['other_train_hours']} h). Ratio = rate before / rate elsewhere (+1 smoothing), "
+                    f"minimum {es['min_count']} occurrences.")
+        st.dataframe(signals[["template", "ratio", "pre_count", "other_count", "episodes_with_signal",
+                              "episodes_total", "median_minutes_before"]], hide_index=True)
+        for r in signals.itertuples():
+            with st.expander(f"x{r.ratio:.1f}  {r.template}"):
+                st.code("\n".join(f"{i}  {line}" for i, line in zip(r.example_ids, r.example_lines)), language=None)
+
+with tabs["Evaluation"]:
+    if evaluation is None:
+        st.warning("Run Stage B first.")
+    else:
+        ev = evaluation
+        st.markdown(f"Test period: **{ev['test_days']} days**, {ev['test_windows']:,} windows, "
+                    f"**{ev['abnormal_test_windows']:,}** contain alert lines ({ev['abnormal_share']:.1%}). "
+                    f"A window counts as abnormal if it contains any alert line. Labels are used only here.")
+        wl = pd.DataFrame(ev["window_level"]).T
+        st.dataframe(wl)
+        before, after = ev["window_level"]["either detector (before Skeptic)"], ev["window_level"]["Skeptic CONFIRM"]
+        st.subheader("Before / after Skeptic")
+        c = st.columns(4)
+        for col, key, label in zip(c, ["alarms", "precision", "recall", "false_alarms_per_day"],
+                                   ["Alarms", "Precision", "Recall", "False alarms / day"]):
+            col.metric(label, after[key], delta=round(after[key] - before[key], 3),
+                       delta_color="inverse" if key in ("alarms", "false_alarms_per_day") else "normal")
+        st.caption("Delta is Skeptic CONFIRM minus 'either detector'.")
+        st.subheader("Episode level")
+        el = ev["episode_level"]
+        st.markdown(f"{el['test_episodes']} alert episodes start in the test period.")
+        st.dataframe(pd.DataFrame({k: v for k, v in el.items() if isinstance(v, dict)}).T)
+        st.caption("chance_share_random_time = share of test windows that have an alarm in the 60 minutes before "
+                   "them, i.e. the hit rate you would expect if episodes started at random times.")
+        ws = parquet("windows_scored.parquet")
+        if ws is not None:
+            import plotly.express as px
+            t = ws[ws["split"] == "test"]
+            fig = px.line(t, x="window_start", y="errors", title="Test period: error-like lines per 5-min window")
+            for v, color in [("CONFIRM", "red"), ("WATCH", "orange")]:
+                pts = t[t["verdict"] == v]
+                fig.add_scatter(x=pts["window_start"], y=pts["errors"], mode="markers", name=v,
+                                marker=dict(color=color, size=7))
+            pts = t[t["alert_lines"] > 0]
+            fig.add_scatter(x=pts["window_start"], y=[0] * len(pts), mode="markers", name="window has alert lines",
+                            marker=dict(symbol="line-ns-open", size=12, color="gray"))
+            st.plotly_chart(fig, width="stretch")

@@ -2,7 +2,7 @@
 import argparse
 import time
 
-from src import sentinel
+from src import pathologist, sentinel
 
 
 def judges_block(title, rows):
@@ -36,18 +36,59 @@ def stage_a_numbers(s):
     ]
 
 
+def stage_b_numbers(p):
+    ev = p["evaluation"]
+    es = ev["early_signals"]
+    rows = [
+        ("Run", ev["run"]),
+        ("z-score threshold / IF threshold (p99 of train scores)", f"{ev['z_threshold']} / {ev['iforest_threshold_p99_train']}"),
+        ("Candidate windows (either detector, all periods)", ev["candidates"]),
+        ("Skeptic verdicts, all periods", ev["verdicts_all"]),
+        ("Skeptic verdicts, test period", ev["verdicts_test"]),
+        ("Test period", f"{ev['test_days']} days, {ev['test_windows']:,} windows, "
+                        f"{ev['abnormal_test_windows']:,} with alert lines ({ev['abnormal_share']:.1%})"),
+    ]
+    for name, m in ev["window_level"].items():
+        rows.append((f"[test windows] {name}",
+                     f"P={m['precision']} R={m['recall']} F1={m['f1']} alarms={m['alarms']} "
+                     f"FP={m['false_positives']} FP/day={m['false_alarms_per_day']}"))
+    el = ev["episode_level"]
+    rows.append(("Test alert episodes (60-min gap rule)", el["test_episodes"]))
+    for name in ["CONFIRM or WATCH", "CONFIRM"]:
+        m = el[name]
+        rows.append((f"[episodes] {name} alarm in 60 min before start",
+                     f"{m['episodes_with_alarm_in_60min_before']}/{el['test_episodes']} ({m['share']:.1%}), "
+                     f"median lead {m['median_lead_minutes']} min; chance at random time {m['chance_share_random_time']:.1%}; "
+                     f"alarm during episode {m['episodes_with_alarm_during_episode']}"))
+    rows.append(("Early signals: training episodes / pre-window hours / other hours",
+                 f"{es['train_episodes']} / {es['pre_window_hours']} / {es['other_train_hours']}"))
+    for i, s in enumerate(p["top_signals"], 1):
+        rows.append((f"Signal {i}", f"x{s['ratio']} | before={s['pre_count']} other={s['other_count']} | "
+                                    f"{s['episodes_with_signal']}/{s['episodes_total']} episodes | {s['template'][:90]}"))
+    for i, a in enumerate(p["top_confirmed"], 1):
+        rows.append((f"Top CONFIRM {i}", f"{a['time_start']} observed={a['observed']} baseline={a['baseline']} "
+                                         f"z={a['z_score']} iforest={a['iforest_score']} {a['evidence_ids']}"))
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser(description="LogPulse Day 1: BGL exploration and early warnings")
     ap.add_argument("--data", default="data/raw/BGL.log")
     ap.add_argument("--max-lines", type=int, default=500_000)
     ap.add_argument("--full", action="store_true", help="read the whole file")
     ap.add_argument("--out", default="outputs")
+    ap.add_argument("--z-threshold", type=float, default=pathologist.Z_THRESHOLD)
     args = ap.parse_args()
 
     t = time.time()
     s = sentinel.run(args.data, args.max_lines, args.full, args.out)
     print(f"Sentinel done in {time.time() - t:.1f}s")
     judges_block("Stage A (Sentinel: parsing, templates, windows, EDA)", stage_a_numbers(s))
+
+    t = time.time()
+    p = pathologist.run(s, args.z_threshold, args.out)
+    print(f"Pathologist done in {time.time() - t:.1f}s")
+    judges_block("Stage B (Pathologist: detectors, Skeptic, early signals, evaluation)", stage_b_numbers(p))
 
 
 if __name__ == "__main__":
