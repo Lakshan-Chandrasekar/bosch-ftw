@@ -70,6 +70,27 @@ def evaluate(name, findings, feat, minutes, warmup, incidents) -> dict:
     }
 
 
+def evaluate_test_range(cfg, findings, feat, minutes, sets) -> dict:
+    """The same scores, but only on the last 20% of time (the TEST range).
+
+    The Day 1 settings were chosen while looking at scores on the whole log, so the
+    whole log numbers are a little optimistic. The test range is the honest number,
+    because Day 2 never tunes anything on it.
+    """
+    from src.common.timesplit import time_split   # imported here to keep Day 1 imports light
+    test_start = time_split(cfg)["val_end"]
+    test_feat = feat.loc[test_start:]
+    test_incidents = group_incidents(test_feat["gt_has_alert"], cfg["incidents"]["gap_minutes"])
+
+    def in_test(items):
+        return [f for f in items if pd.Timestamp(f["window_start"]) >= test_start]
+
+    rows = [evaluate(name, in_test(items), test_feat, minutes, 0, test_incidents) for name, items in sets]
+    n_flagged = int(flagged_mask(in_test(findings), test_feat.index, minutes).sum())
+    return {"from": str(test_start), "real_incidents": len(test_incidents),
+            "windows_flagged_share": round(n_flagged / len(test_feat), 4), "rows": rows}
+
+
 def run_validation(cfg=None) -> dict:
     cfg = cfg or load_config()
     minutes = cfg["features"]["window_minutes"]
@@ -101,12 +122,15 @@ def run_validation(cfg=None) -> dict:
         "rows": rows,
         "false_alarm_reduction": round((doctor_false - confirmed_false) / doctor_false, 3) if doctor_false else 0.0,
         "lines_per_confirmed_anomaly": int(feat["n_lines"].sum() / confirmed) if confirmed else 0,
+        "test_range": evaluate_test_range(cfg, findings, feat, minutes, sets),
     }
     with open(cfg["paths"]["validation"], "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
 
     for r in rows:
         log.info(r)
+    for r in result["test_range"]["rows"]:
+        log.info(f"TEST range only: {r}")
     log.info(f"false alarms removed by the Skeptic: {result['false_alarm_reduction']:.0%}")
     result["agent"] = "validation"
     return result

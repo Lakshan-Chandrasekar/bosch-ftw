@@ -42,7 +42,36 @@ class Finding:
     verdict: str = ""                 # filled by the Skeptic: confirmed/downgraded/rejected
     skeptic_notes: List[str] = field(default_factory=list)  # why the Skeptic decided that
     peak_window: str = ""             # the single worst window inside this anomaly
+    anomaly_id: str = ""              # stable id like ANOM-0137, given by the Skeptic
 
     def to_dict(self) -> dict:
         """Turn the finding into a plain dict so it can be saved as JSON."""
         return asdict(self)
+
+
+# ---------- Stable IDs (Day 2) ----------
+# Every agent, the Advisor and the dashboard refer to things by these IDs,
+# so they are made in ONE place and always look the same.
+
+def incident_id(number: int) -> str:
+    """Real incident number 42 -> 'INC-0042' (numbered in time order)."""
+    return f"INC-{number:04d}"
+
+
+def anomaly_id(number: int) -> str:
+    """Doctor/Skeptic anomaly number 137 -> 'ANOM-0137' (numbered in time order)."""
+    return f"ANOM-{number:04d}"
+
+
+def prediction_id(window_start) -> str:
+    """Forecast for the window starting 2005-11-14 10:35 -> 'PRED-2005-11-14T10:35'."""
+    return "PRED-" + window_start.strftime("%Y-%m-%dT%H:%M")
+
+
+def recommendation_id(target_id: str, rank: int) -> str:
+    """Second recommendation for INC-0042 -> 'REC-INC-0042-2'."""
+    return f"REC-{target_id}-{rank}"
+
+
+# Prefix of each ID kind, so code can tell what an ID points to.
+ID_PREFIXES = {"INC-": "incident", "ANOM-": "anomaly", "PRED-": "prediction", "REC-": "recommendation"}

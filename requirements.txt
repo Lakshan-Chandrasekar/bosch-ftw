@@ -22,3 +22,15 @@ streamlit>=1.30      # the web UI
 
 # quality of life
 tqdm>=4.66           # progress bars for long steps
+
+# ---- Day 2 ----
+networkx>=3.0        # evidence graphs (events and locations as nodes)
+joblib>=1.3          # saves the trained Forecaster model
+langgraph>=0.2       # multi agent workflow (Reader -> Doctor -> ... -> Advisor)
+python-dotenv>=1.0   # reads optional API keys from .env
+requests>=2.31       # talks to a local Ollama LLM over http
+reportlab>=4.0       # builds the PDF reports from saved JSON
+pytest>=8.0          # tests
+
+# Optional LLM providers for the Advisor (only needed if you put a key in .env):
+#   pip install anthropic   or   pip install openai

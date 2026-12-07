@@ -18,7 +18,7 @@ import pandas as pd
 
 from src.common.config import load_config
 from src.common.logger import get_logger
-from src.common.schemas import Finding, CONFIRMED, DOWNGRADED, REJECTED
+from src.common.schemas import Finding, CONFIRMED, DOWNGRADED, REJECTED, anomaly_id
 
 log = get_logger("skeptic")
 
@@ -99,6 +99,11 @@ def run_skeptic(cfg=None) -> dict:
         else:
             c.verdict = REJECTED
         c.skeptic_notes = notes
+
+    # Give every anomaly a stable id in time order (ANOM-0001 is the earliest).
+    # Day 2 agents, the Advisor and the dashboard all refer to anomalies by this id.
+    for number, c in enumerate(sorted(candidates, key=lambda x: x.window_start), start=1):
+        c.anomaly_id = anomaly_id(number)
 
     counts = Counter(c.verdict for c in candidates)
     summary = {"candidates": len(candidates),

@@ -23,3 +23,6 @@ env/
 .env.*
 !.env.example
 .streamlit/secrets.toml
+
+# test mode output (LOGPULSE_TEST_LINES), never commit
+data/processed_test/
