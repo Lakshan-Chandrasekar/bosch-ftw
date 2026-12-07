@@ -1,0 +1,7 @@
+data/raw/
+*.zip
+*.log
+__pycache__/
+.venv/
+outputs/structured_logs.parquet
+outputs/windows_scored.parquet

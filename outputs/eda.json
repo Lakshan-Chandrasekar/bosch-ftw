@@ -1,0 +1,54 @@
+{
+  "run": "first 500,000 lines",
+  "lines_read": 500000,
+  "parsed_lines": 500000,
+  "quarantined_lines": 0,
+  "quarantine_reasons": {},
+  "time_start": "2005-06-03 15:42:50.363779",
+  "time_end": "2005-06-14 09:53:21.296372",
+  "time_range_days": 10.76,
+  "train_end": "2005-06-10 02:37:08.923334",
+  "unique_nodes": 33312,
+  "component_counts": {
+    "KERNEL": 493813,
+    "APP": 5961,
+    "DISCOVERY": 116,
+    "LINKCARD": 90,
+    "MMCS": 9,
+    "HARDWARE": 8,
+    "CMCS": 3
+  },
+  "level_counts": {
+    "FATAL": 266729,
+    "INFO": 233147,
+    "WARNING": 56,
+    "ERROR": 34,
+    "SEVERE": 34
+  },
+  "error_like_lines": 266797,
+  "alert_lines": 206847,
+  "normal_lines": 293153,
+  "alert_categories": {
+    "KERNDTLB": 152659,
+    "KERNSTOR": 50864,
+    "APPREAD": 3181,
+    "KERNRTSP": 133,
+    "KERNMC": 10
+  },
+  "fatal_lines": 266729,
+  "fatal_labelled_normal": 59882,
+  "error_like_labelled_normal": 59950,
+  "alert_lines_not_error_like": 0,
+  "templates": 159,
+  "compression_lines_per_template": 3144.7,
+  "windows": 3099,
+  "empty_windows": 2491,
+  "train_windows": 1860,
+  "test_windows": 1239,
+  "charts": {
+    "volume_hourly": "outputs\\chart_volume_hourly.html",
+    "level_counts": "outputs\\chart_level_counts.html",
+    "top_templates": "outputs\\chart_top_templates.html",
+    "top_error_nodes": "outputs\\chart_top_error_nodes.html"
+  }
+}
