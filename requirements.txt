@@ -1,8 +1,8 @@
-pandas
-numpy
-pyarrow
-drain3
-plotly
-scikit-learn
-streamlit
-langgraph
+pandas==3.0.6
+numpy==2.5.0
+pyarrow==26.0.1
+drain3==0.9.11
+plotly==7.2.0
+scikit-learn==1.9.1
+streamlit==1.68.0
+langgraph==1.2.25
