@@ -282,7 +282,7 @@ def run(sent, z_threshold=Z_THRESHOLD, out="outputs"):
              "baseline": None if pd.isna(r.baseline) else float(r.baseline),
              "z_score": None if pd.isna(r.z_score) else round(float(r.z_score), 2),
              "iforest_score": round(float(r.iforest_score), 3), "evidence_ids": list(r.evidence_ids),
-             "evidence_lines": list(r.evidence_lines), "top_nodes": list(r.top_nodes),
+             "top_nodes": list(r.top_nodes),
              "top_templates": list(r.top_templates)}
             for r in top.itertuples()],
         "top_signals": [

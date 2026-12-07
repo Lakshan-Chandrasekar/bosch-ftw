@@ -1,0 +1,486 @@
+{
+  "run": "first 500,000 lines",
+  "lines_read": 500000,
+  "route": "detailed",
+  "agents": {
+    "sentinel": {
+      "status": "ok",
+      "runtime_s": 4.91
+    },
+    "pathologist": {
+      "status": "ok",
+      "runtime_s": 1.44
+    },
+    "router": {
+      "status": "ok",
+      "runtime_s": 0.0
+    },
+    "findings_detailed": {
+      "status": "ok",
+      "runtime_s": 0.03
+    }
+  },
+  "dataset": {
+    "run": "first 500,000 lines",
+    "lines_read": 500000,
+    "parsed_lines": 500000,
+    "quarantined_lines": 0,
+    "quarantine_reasons": {},
+    "time_start": "2005-06-03 15:42:50.363779",
+    "time_end": "2005-06-14 09:53:21.296372",
+    "time_range_days": 10.76,
+    "train_end": "2005-06-10 02:37:08.923334",
+    "unique_nodes": 33312,
+    "component_counts": {
+      "KERNEL": 493813,
+      "APP": 5961,
+      "DISCOVERY": 116,
+      "LINKCARD": 90,
+      "MMCS": 9,
+      "HARDWARE": 8,
+      "CMCS": 3
+    },
+    "level_counts": {
+      "FATAL": 266729,
+      "INFO": 233147,
+      "WARNING": 56,
+      "ERROR": 34,
+      "SEVERE": 34
+    },
+    "error_like_lines": 266797,
+    "alert_lines": 206847,
+    "normal_lines": 293153,
+    "alert_categories": {
+      "KERNDTLB": 152659,
+      "KERNSTOR": 50864,
+      "APPREAD": 3181,
+      "KERNRTSP": 133,
+      "KERNMC": 10
+    },
+    "fatal_lines": 266729,
+    "fatal_labelled_normal": 59882,
+    "error_like_labelled_normal": 59950,
+    "alert_lines_not_error_like": 0,
+    "top_error_nodes": {
+      "R30-M0-N9-C:J16-U01": 152229,
+      "R33-M1-ND-C:J15-U11": 123,
+      "R22-M0-N7-C:J09-U01": 114,
+      "R22-M0-N7-C:J04-U01": 114,
+      "R22-M0-N7-C:J08-U01": 76
+    },
+    "top_templates": {
+      "generating core.<NUM>": 189334,
+      "data TLB error interrupt": 152659,
+      "data storage interrupt": 50864,
+      "instruction address: <HEX>": 37148,
+      "instruction cache parity error corrected": 22624
+    },
+    "templates": 159,
+    "compression_lines_per_template": 3144.7,
+    "windows": 3099,
+    "empty_windows": 2491,
+    "train_windows": 1860,
+    "test_windows": 1239,
+    "charts": {
+      "volume_hourly": "outputs\\chart_volume_hourly.html",
+      "level_counts": "outputs\\chart_level_counts.html",
+      "top_templates": "outputs\\chart_top_templates.html",
+      "top_error_nodes": "outputs\\chart_top_error_nodes.html"
+    }
+  },
+  "verdicts": {
+    "CONFIRM": 116,
+    "WATCH": 39,
+    "REJECT": 0
+  },
+  "top_anomalies": [
+    {
+      "window": "2005-06-14 09:50:00 to 2005-06-14 09:55:00",
+      "verdict": "CONFIRM",
+      "incident": "2005-06-14 09:30:00 to 2005-06-14 09:55:00 (5 windows)",
+      "observed": 10412,
+      "baseline": 0.0,
+      "z_score": 10412.0,
+      "iforest_score": 0.819,
+      "split": "test",
+      "checks": [
+        "a) PASS: both detectors flagged this window",
+        "b) PASS: 5 consecutive flagged window(s) up to and including this one",
+        "c) FAIL: error rate 100.0% vs 24h baseline 86.1% (volume, not rate)",
+        "d) PASS: 10412 error-like lines, 10412 FATAL"
+      ],
+      "top_nodes": [
+        "R20-M1-N6-C:J02-U01 (2)",
+        "R20-M1-N6-C:J02-U11 (2)",
+        "R20-M1-N6-C:J03-U01 (2)"
+      ],
+      "evidence": [
+        "L-00489589  KERNSTOR 1118767800 2005.06.14 R12-M0-NF-C:J04-U11 2005-06-14-09.50.00.015300 R12-M0-NF-C:J04-U11 RAS KERNEL FATAL data storage interrupt",
+        "L-00499667  - 1118767996 2005.06.14 R25-M0-N3-C:J09-U11 2005-06-14-09.53.16.412228 R25-M0-N3-C:J09-U11 RAS KERNEL FATAL instruction address: 0x00004ed8",
+        "L-00489590  KERNSTOR 1118767800 2005.06.14 R12-M0-NF-C:J02-U01 2005-06-14-09.50.00.042056 R12-M0-NF-C:J02-U01 RAS KERNEL FATAL data storage interrupt"
+      ]
+    },
+    {
+      "window": "2005-06-13 17:45:00 to 2005-06-13 17:50:00",
+      "verdict": "CONFIRM",
+      "incident": "2005-06-13 17:35:00 to 2005-06-13 17:55:00 (4 windows)",
+      "observed": 9650,
+      "baseline": 0.0,
+      "z_score": 9650.0,
+      "iforest_score": 0.818,
+      "split": "test",
+      "checks": [
+        "a) PASS: both detectors flagged this window",
+        "b) PASS: 3 consecutive flagged window(s) up to and including this one",
+        "c) FAIL: error rate 100.0% vs 24h baseline 74.0% (volume, not rate)",
+        "d) PASS: 9650 error-like lines, 9650 FATAL"
+      ],
+      "top_nodes": [
+        "R00-M0-N1-C:J02-U01 (1)",
+        "R00-M0-N1-C:J02-U11 (1)",
+        "R00-M0-N1-C:J03-U01 (1)"
+      ],
+      "evidence": [
+        "L-00399354  - 1118709900 2005.06.13 R10-M0-N5-C:J05-U11 2005-06-13-17.45.00.033721 R10-M0-N5-C:J05-U11 RAS KERNEL FATAL instruction address: 0x00004ed8",
+        "L-00399355  - 1118709900 2005.06.13 R10-M0-N5-C:J03-U11 2005-06-13-17.45.00.060678 R10-M0-N5-C:J03-U11 RAS KERNEL FATAL instruction address: 0x00004ed8",
+        "L-00399356  - 1118709900 2005.06.13 R10-M0-N5-C:J07-U11 2005-06-13-17.45.00.087972 R10-M0-N5-C:J07-U11 RAS KERNEL FATAL instruction address: 0x00004ed8"
+      ]
+    },
+    {
+      "window": "2005-06-14 09:15:00 to 2005-06-14 09:20:00",
+      "verdict": "CONFIRM",
+      "incident": "2005-06-14 09:05:00 to 2005-06-14 09:25:00 (4 windows)",
+      "observed": 9432,
+      "baseline": 0.0,
+      "z_score": 9432.0,
+      "iforest_score": 0.818,
+      "split": "test",
+      "checks": [
+        "a) PASS: both detectors flagged this window",
+        "b) PASS: 3 consecutive flagged window(s) up to and including this one",
+        "c) FAIL: error rate 100.0% vs 24h baseline 77.1% (volume, not rate)",
+        "d) PASS: 9432 error-like lines, 9432 FATAL"
+      ],
+      "top_nodes": [
+        "R00-M0-N1-C:J02-U01 (1)",
+        "R00-M0-N1-C:J02-U11 (1)",
+        "R00-M0-N1-C:J03-U01 (1)"
+      ],
+      "evidence": [
+        "L-00446184  - 1118765700 2005.06.14 R16-M1-N6-C:J04-U11 2005-06-14-09.15.00.012475 R16-M1-N6-C:J04-U11 RAS KERNEL FATAL instruction address: 0x00004ed8",
+        "L-00446185  - 1118765700 2005.06.14 R16-M1-N6-C:J02-U01 2005-06-14-09.15.00.040103 R16-M1-N6-C:J02-U01 RAS KERNEL FATAL instruction address: 0x00004ed8",
+        "L-00446186  - 1118765700 2005.06.14 R16-M1-N6-C:J02-U11 2005-06-14-09.15.00.068083 R16-M1-N6-C:J02-U11 RAS KERNEL FATAL instruction address: 0x00004ed8"
+      ]
+    },
+    {
+      "window": "2005-06-11 17:50:00 to 2005-06-11 17:55:00",
+      "verdict": "CONFIRM",
+      "incident": "2005-06-11 17:15:00 to 2005-06-11 23:40:00 (77 windows)",
+      "observed": 2133,
+      "baseline": 0.0,
+      "z_score": 2133.0,
+      "iforest_score": 0.78,
+      "split": "test",
+      "checks": [
+        "a) PASS: both detectors flagged this window",
+        "b) PASS: 8 consecutive flagged window(s) up to and including this one",
+        "c) FAIL: error rate 100.0% vs 24h baseline 99.3% (volume, not rate)",
+        "d) PASS: 2133 error-like lines, 2133 FATAL"
+      ],
+      "top_nodes": [
+        "R30-M0-N9-C:J16-U01 (2133)"
+      ],
+      "evidence": [
+        "L-00236089  KERNDTLB 1118537400 2005.06.11 R30-M0-N9-C:J16-U01 2005-06-11-17.50.00.035779 R30-M0-N9-C:J16-U01 RAS KERNEL FATAL data TLB error interrupt",
+        "L-00236090  KERNDTLB 1118537400 2005.06.11 R30-M0-N9-C:J16-U01 2005-06-11-17.50.00.212396 R30-M0-N9-C:J16-U01 RAS KERNEL FATAL data TLB error interrupt",
+        "L-00236091  KERNDTLB 1118537400 2005.06.11 R30-M0-N9-C:J16-U01 2005-06-11-17.50.00.322486 R30-M0-N9-C:J16-U01 RAS KERNEL FATAL data TLB error interrupt"
+      ]
+    },
+    {
+      "window": "2005-06-05 08:10:00 to 2005-06-05 08:15:00",
+      "verdict": "CONFIRM",
+      "incident": "2005-06-05 08:05:00 to 2005-06-05 08:15:00 (2 windows)",
+      "observed": 2045,
+      "baseline": 0.0,
+      "z_score": 2045.0,
+      "iforest_score": 0.826,
+      "split": "train",
+      "checks": [
+        "a) PASS: both detectors flagged this window",
+        "b) PASS: 2 consecutive flagged window(s) up to and including this one",
+        "c) PASS: error rate 73.7% vs 24h baseline 3.6% (rose)",
+        "d) PASS: 2045 error-like lines, 2045 FATAL"
+      ],
+      "top_nodes": [
+        "R32-M0-N0-C:J02-U01 (38)",
+        "R32-M0-N0-C:J09-U01 (38)",
+        "R32-M0-NC-C:J05-U01 (38)"
+      ],
+      "evidence": [
+        "L-00072535  KERNDTLB 1117984200 2005.06.05 R37-M0-N8-C:J11-U01 2005-06-05-08.10.00.787985 R37-M0-N8-C:J11-U01 RAS KERNEL FATAL data TLB error interrupt",
+        "L-00073247  - 1117984220 2005.06.05 R36-M0-N2-C:J15-U01 2005-06-05-08.10.20.307642 R36-M0-N2-C:J15-U01 RAS KERNEL FATAL instruction address: 0x0000df30",
+        "L-00073302  - 1117984221 2005.06.05 R36-M0-N2-C:J15-U01 2005-06-05-08.10.21.765689 R36-M0-N2-C:J15-U01 RAS KERNEL FATAL data address: 0x7c1b0040"
+      ]
+    }
+  ],
+  "top_signals": [
+    {
+      "template": "<NUM> torus receiver <*> input pipe error(s) (dcr <HEX>) detected and corrected",
+      "ratio": 101.2,
+      "pre_count": 338,
+      "other_count": 28,
+      "episodes_with_signal": 5,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00119842",
+        "L-00158315"
+      ]
+    },
+    {
+      "template": "<NUM> tree receiver <NUM> in re-synch state event(s) (dcr <HEX>) detected",
+      "ratio": 13.4,
+      "pre_count": 40,
+      "other_count": 25,
+      "episodes_with_signal": 7,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00120013",
+        "L-00158350"
+      ]
+    },
+    {
+      "template": "ciod: Error loading <*> invalid or missing program image, No such file or directory",
+      "ratio": 9.2,
+      "pre_count": 128,
+      "other_count": 120,
+      "episodes_with_signal": 1,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00017314"
+      ]
+    },
+    {
+      "template": "CE sym <NUM>, at <HEX>, mask <HEX>",
+      "ratio": 5.8,
+      "pre_count": 2743,
+      "other_count": 4083,
+      "episodes_with_signal": 12,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00017379",
+        "L-00048454"
+      ]
+    },
+    {
+      "template": "ciod: pollControlDescriptors: Detected the debugger died.",
+      "ratio": 4.4,
+      "pre_count": 38,
+      "other_count": 74,
+      "episodes_with_signal": 3,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00123238",
+        "L-00191721"
+      ]
+    },
+    {
+      "template": "ciod: Message code <NUM> is not <NUM> or <NUM>",
+      "ratio": 3.5,
+      "pre_count": 510,
+      "other_count": 1263,
+      "episodes_with_signal": 4,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00123236",
+        "L-00146113"
+      ]
+    },
+    {
+      "template": "<NUM> ddr errors(s) detected and corrected on rank <NUM>, symbol <NUM>, bit <NUM>",
+      "ratio": 3.2,
+      "pre_count": 234,
+      "other_count": 628,
+      "episodes_with_signal": 12,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00017378",
+        "L-00048183"
+      ]
+    },
+    {
+      "template": "total of <NUM> ddr error(s) detected and corrected",
+      "ratio": 3.1,
+      "pre_count": 187,
+      "other_count": 515,
+      "episodes_with_signal": 12,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00017380",
+        "L-00048491"
+      ]
+    },
+    {
+      "template": "ciod: cpu <NUM> at treeaddr <NUM> sent unrecognized message <HEX>",
+      "ratio": 2.8,
+      "pre_count": 504,
+      "other_count": 1561,
+      "episodes_with_signal": 2,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00146114",
+        "L-00193162"
+      ]
+    },
+    {
+      "template": "<NUM> L3 <*> error(s) (dcr <HEX>) detected and corrected",
+      "ratio": 1.5,
+      "pre_count": 42,
+      "other_count": 236,
+      "episodes_with_signal": 12,
+      "episodes_total": 16,
+      "example_ids": [
+        "L-00017384",
+        "L-00048038"
+      ]
+    }
+  ],
+  "evaluation": {
+    "test_days": 4.3,
+    "test_windows": 1239,
+    "abnormal_test_windows": 91,
+    "abnormal_share": 0.073,
+    "window_level": {
+      "z-score alone": {
+        "alarms": 103,
+        "true_positives": 90,
+        "false_positives": 13,
+        "false_negatives": 1,
+        "precision": 0.874,
+        "recall": 0.989,
+        "f1": 0.928,
+        "false_alarms_per_day": 3.02
+      },
+      "Isolation Forest alone": {
+        "alarms": 93,
+        "true_positives": 87,
+        "false_positives": 6,
+        "false_negatives": 4,
+        "precision": 0.935,
+        "recall": 0.956,
+        "f1": 0.946,
+        "false_alarms_per_day": 1.39
+      },
+      "either detector (before Skeptic)": {
+        "alarms": 103,
+        "true_positives": 90,
+        "false_positives": 13,
+        "false_negatives": 1,
+        "precision": 0.874,
+        "recall": 0.989,
+        "f1": 0.928,
+        "false_alarms_per_day": 3.02
+      },
+      "Skeptic CONFIRM": {
+        "alarms": 96,
+        "true_positives": 88,
+        "false_positives": 8,
+        "false_negatives": 3,
+        "precision": 0.917,
+        "recall": 0.967,
+        "f1": 0.941,
+        "false_alarms_per_day": 1.86
+      },
+      "Skeptic CONFIRM or WATCH": {
+        "alarms": 103,
+        "true_positives": 90,
+        "false_positives": 13,
+        "false_negatives": 1,
+        "precision": 0.874,
+        "recall": 0.989,
+        "f1": 0.928,
+        "false_alarms_per_day": 3.02
+      }
+    },
+    "episode_level": {
+      "test_episodes": 7,
+      "CONFIRM or WATCH": {
+        "episodes_with_alarm_in_60min_before": 3,
+        "share": 0.429,
+        "median_lead_minutes": 26.3,
+        "episodes_with_alarm_during_episode": 6,
+        "chance_share_random_time": 0.155
+      },
+      "CONFIRM": {
+        "episodes_with_alarm_in_60min_before": 1,
+        "share": 0.143,
+        "median_lead_minutes": 39.4,
+        "episodes_with_alarm_during_episode": 6,
+        "chance_share_random_time": 0.14
+      }
+    },
+    "run": "first 500,000 lines",
+    "lines_read": 500000,
+    "z_threshold": 3.5,
+    "iforest_threshold_p99_train": 0.7606,
+    "iforest_features": [
+      "total",
+      "errors",
+      "error_rate",
+      "unique_templates",
+      "new_templates"
+    ],
+    "candidates": 155,
+    "verdicts_all": {
+      "CONFIRM": 116,
+      "WATCH": 39,
+      "REJECT": 0
+    },
+    "verdicts_test": {
+      "CONFIRM": 96,
+      "WATCH": 7,
+      "REJECT": 0
+    },
+    "early_signals": {
+      "train_episodes": 16,
+      "pre_window_hours": 16.0,
+      "other_train_hours": 138.9,
+      "min_count": 20
+    }
+  },
+  "confirm_nodes": {
+    "distinct": 63,
+    "most_common": [
+      [
+        "R30-M0-N9-C:J16-U01",
+        78
+      ],
+      [
+        "R00-M0-N0-I:J18-U01",
+        7
+      ],
+      [
+        "R00-M0-N0-I:J18-U11",
+        7
+      ],
+      [
+        "R00-M0-N4-I:J18-U01",
+        7
+      ],
+      [
+        "R00-M0-N1-C:J02-U01",
+        4
+      ]
+    ]
+  },
+  "files": {
+    "structured_logs": "outputs\\structured_logs.parquet",
+    "quarantine": "outputs\\quarantine.parquet",
+    "template_catalog": "outputs\\template_catalog.parquet",
+    "windows": "outputs\\windows.parquet",
+    "eda": "outputs\\eda.json",
+    "anomalies": "outputs\\anomalies.parquet",
+    "early_signals": "outputs\\early_signals.parquet",
+    "windows_scored": "outputs\\windows_scored.parquet",
+    "evaluation": "outputs\\evaluation.json"
+  }
+}

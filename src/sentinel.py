@@ -195,6 +195,9 @@ def eda(df, quar, cat, lines_read, label):
         "fatal_labelled_normal": int((fatal & ~alert).sum()),
         "error_like_labelled_normal": int((err & ~alert).sum()),
         "alert_lines_not_error_like": int((alert & ~err).sum()),
+        "top_error_nodes": {str(k): int(v) for k, v in
+                            df.loc[err, "node"].astype(str).value_counts().head(5).items()},
+        "top_templates": {str(t): int(c) for t, c in zip(cat["template"].head(5), cat["count"].head(5))},
         "templates": int(len(cat)),
         "compression_lines_per_template": round(len(df) / max(len(cat), 1), 1),
     }

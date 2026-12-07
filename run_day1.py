@@ -2,7 +2,8 @@
 import argparse
 import time
 
-from src import pathologist, sentinel
+from src import pathologist
+from src.graph import run_flow
 
 
 def judges_block(title, rows):
@@ -81,14 +82,19 @@ def main():
     args = ap.parse_args()
 
     t = time.time()
-    s = sentinel.run(args.data, args.max_lines, args.full, args.out)
-    print(f"Sentinel done in {time.time() - t:.1f}s")
-    judges_block("Stage A (Sentinel: parsing, templates, windows, EDA)", stage_a_numbers(s))
-
-    t = time.time()
-    p = pathologist.run(s, args.z_threshold, args.out)
-    print(f"Pathologist done in {time.time() - t:.1f}s")
-    judges_block("Stage B (Pathologist: detectors, Skeptic, early signals, evaluation)", stage_b_numbers(p))
+    config = {"data": args.data, "max_lines": args.max_lines, "full": args.full, "out": args.out,
+              "z_threshold": args.z_threshold}
+    final = run_flow(config)
+    if final.get("sentinel"):
+        judges_block("Stage A (Sentinel: parsing, templates, windows, EDA)", stage_a_numbers(final["sentinel"]))
+    if final.get("pathologist"):
+        judges_block("Stage B (Pathologist: detectors, Skeptic, early signals, evaluation)",
+                     stage_b_numbers(final["pathologist"]))
+    rows = [("Run", (final.get("sentinel") or {}).get("label")), ("Route taken", final.get("route"))]
+    rows += [(f"Agent {k}", f"{a['status']} in {a['runtime_s']} s" + (f" ERROR {a['error']}" if a.get("error") else ""))
+             for k, a in final["agents"].items()]
+    rows += [("Report files", final.get("findings")), ("Total runtime", f"{time.time() - t:.1f} s")]
+    judges_block("Stage C (LangGraph flow and report)", rows)
 
 
 if __name__ == "__main__":

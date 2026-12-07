@@ -39,6 +39,20 @@
   "fatal_labelled_normal": 59882,
   "error_like_labelled_normal": 59950,
   "alert_lines_not_error_like": 0,
+  "top_error_nodes": {
+    "R30-M0-N9-C:J16-U01": 152229,
+    "R33-M1-ND-C:J15-U11": 123,
+    "R22-M0-N7-C:J09-U01": 114,
+    "R22-M0-N7-C:J04-U01": 114,
+    "R22-M0-N7-C:J08-U01": 76
+  },
+  "top_templates": {
+    "generating core.<NUM>": 189334,
+    "data TLB error interrupt": 152659,
+    "data storage interrupt": 50864,
+    "instruction address: <HEX>": 37148,
+    "instruction cache parity error corrected": 22624
+  },
   "templates": 159,
   "compression_lines_per_template": 3144.7,
   "windows": 3099,

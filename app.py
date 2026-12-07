@@ -43,7 +43,8 @@ st.caption(f"Run: **{eda['run']}** · {eda['time_start']} to {eda['time_end']} �
 evaluation = load_json("evaluation.json")
 anoms = parquet("anomalies.parquet")
 signals = parquet("early_signals.parquet")
-tab_names = ["Exploration", "Anomalies", "Early Signals", "Evaluation"]
+findings = load_json("findings.json")
+tab_names = ["Exploration", "Anomalies", "Early Signals", "Evaluation", "Agents"]
 tabs = dict(zip(tab_names, st.tabs(tab_names)))
 
 with tabs["Exploration"]:
@@ -166,3 +167,36 @@ with tabs["Evaluation"]:
             fig.add_scatter(x=pts["window_start"], y=[0] * len(pts), mode="markers", name="window has alert lines",
                             marker=dict(symbol="line-ns-open", size=12, color="gray"))
             st.plotly_chart(fig, width="stretch")
+
+with tabs["Agents"]:
+    if findings is None:
+        st.warning("Run python run_day1.py to execute the LangGraph flow.")
+    else:
+        agents, route = findings["agents"], findings["route"]
+        color = {"ok": "#c8e6c9", "error": "#ffcdd2"}
+
+        def box(name, label):
+            a = agents.get(name)
+            fill = color.get(a["status"], "#eeeeee") if a else "#eeeeee"
+            extra = f"\\n{a['status']} · {a['runtime_s']} s" if a else "\\nnot run"
+            return f'{name} [label="{label}{extra}", fillcolor="{fill}"];'
+
+        dot = ["digraph G {", "rankdir=LR;", 'node [shape=box, style="rounded,filled", fontname="Helvetica"];',
+               'START [shape=circle, fillcolor="#eeeeee"]; END [shape=doublecircle, fillcolor="#eeeeee"];',
+               box("sentinel", "Sentinel agent\\nparse · Drain3 · windows · EDA"),
+               box("pathologist", "Pathologist agent\\ndetectors · Skeptic · signals · eval"),
+               box("router", f"Router\\nroute = {route}"),
+               box("findings_detailed", "Findings: detailed\\n(CONFIRM found)"),
+               box("findings_review", "Findings: review\\n(WATCH only)"),
+               box("findings_normal", "Findings: normal\\n(no anomalies)"),
+               "START -> sentinel -> pathologist -> router;"]
+        for m in ["detailed", "review", "normal"]:
+            style = "penwidth=3" if m == route else "style=dashed, color=gray"
+            dot += [f"router -> findings_{m} [{style}];", f"findings_{m} -> END;"]
+        dot.append("}")
+        st.graphviz_chart("\n".join(dot))
+        st.dataframe(pd.DataFrame(agents).T, width="stretch")
+        st.caption("Shared state holds summaries and file paths only, never raw log lines.")
+        summary = OUT / "summary.md"
+        if summary.exists():
+            st.markdown(summary.read_text(encoding="utf-8"))
