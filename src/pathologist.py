@@ -27,7 +27,7 @@ def robust_z(win, threshold):
     x = win["errors"].astype(float)
     past = x.shift(1).rolling(LOOKBACK, min_periods=WARMUP)
     med = past.median()
-    mad = past.apply(lambda a: np.median(np.abs(a - np.median(a))), raw=True)
+    mad = past.apply(lambda a: np.nanmedian(np.abs(a - np.nanmedian(a))), raw=True)
     scale = (1.4826 * mad).clip(lower=MAD_FLOOR)
     win["baseline"] = med
     win["z_score"] = (x - med) / scale

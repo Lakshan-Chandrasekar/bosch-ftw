@@ -85,8 +85,8 @@
   ],
   "candidates": 155,
   "verdicts_all": {
-    "CONFIRM": 113,
-    "WATCH": 42,
+    "CONFIRM": 116,
+    "WATCH": 39,
     "REJECT": 0
   },
   "verdicts_test": {
