@@ -7,9 +7,9 @@ from sklearn.ensemble import IsolationForest
 
 from src.sentinel import ERROR_LEVELS, WINDOW, fetch_lines, save_parquet
 
-LOOKBACK = 288
+LOOKBACK = 288  # 24 hours of 5-minute windows
 WARMUP = 12
-MAD_FLOOR = 1.0
+MAD_FLOOR = 1.0  # most windows are empty, so MAD is often 0; never divide by less than 1 line
 Z_THRESHOLD = 3.5
 IF_PERCENTILE = 99
 FEATURES = ["total", "errors", "error_rate", "unique_templates", "new_templates"]
@@ -19,6 +19,7 @@ EPISODE_GAP = pd.Timedelta("60min")
 LEAD = pd.Timedelta("60min")
 SEV_RANK = {"FATAL": 0, "FAILURE": 1, "SEVERE": 2, "ERROR": 3}
 METRIC = "error-like lines per 5-min window"
+CHECKS = ["a_agree", "b_persist", "c_rate_rose", "d_errors"]
 
 
 def robust_z(win, threshold):
@@ -47,40 +48,54 @@ def isolation_forest(win):
     return win, thr
 
 
+def flagged_run_length(flagged):
+    # how many flagged windows in a row end at this one (looks backwards only)
+    run_id = (flagged != flagged.shift()).cumsum()
+    return np.where(flagged, flagged.groupby(run_id).cumcount() + 1, 0)
+
+
+def record_check(c, name, passed, value, threshold, reason):
+    c[f"{name}_result"] = np.where(passed, "PASS", "FAIL")
+    c[f"{name}_value"] = list(value)
+    c[f"{name}_threshold"] = threshold
+    c[f"{name}_reason"] = list(reason)
+
+
 def skeptic(win, z_thr, if_thr):
-    cand = win["z_flag"] | win["if_flag"]
-    run_id = (cand != cand.shift()).cumsum()
-    win["run_len"] = np.where(cand, win.groupby(run_id).cumcount() + 1, 0)
-    c = win[cand].copy()
-    rate_thr = np.maximum(RATE_RATIO * c["baseline_error_rate"], c["baseline_error_rate"] + RATE_DELTA)
-    checks = {
-        "a_agree": (c["z_flag"] & c["if_flag"],
-                    [f"z={z:.2f}, iforest={s:.3f}" for z, s in zip(c["z_score"].fillna(0), c["iforest_score"])],
-                    f"z>={z_thr} AND iforest>{if_thr:.3f}",
-                    np.where(c["z_flag"] & c["if_flag"], "both detectors flagged this window",
-                             np.where(c["z_flag"], "only the z-score flagged it", "only Isolation Forest flagged it"))),
-        "b_persist": (c["run_len"] >= 2, c["run_len"].astype(str), ">= 2 consecutive flagged windows",
-                      [f"{n} consecutive flagged window(s) up to and including this one" for n in c["run_len"]]),
-        "c_rate_rose": ((c["error_rate"] >= rate_thr) & (c["errors"] > 0),
-                        [f"{r:.1%}" for r in c["error_rate"]], [f">={t:.1%}" for t in rate_thr],
-                        [f"error rate {r:.1%} vs 24h baseline {b:.1%}" + (" (rose)" if r >= t and e > 0 else " (volume, not rate)")
-                         for r, b, t, e in zip(c["error_rate"], c["baseline_error_rate"], rate_thr, c["errors"])]),
-        "d_errors": (c["errors"] >= 1, c["errors"].astype(str), ">= 1 error-like line",
-                     [f"{e} error-like lines, {f} FATAL" if e else "no FATAL/ERROR/SEVERE/FAILURE lines"
-                      for e, f in zip(c["errors"], c["fatal"])]),
-    }
-    for k, (ok, val, thr, why) in checks.items():
-        c[f"{k}_result"] = np.where(ok, "PASS", "FAIL")
-        c[f"{k}_value"] = list(val)
-        c[f"{k}_threshold"] = list(thr) if not isinstance(thr, str) else thr
-        c[f"{k}_reason"] = list(why)
-    passed = {k: c[f"{k}_result"] == "PASS" for k in checks}
-    n_pass = sum(p.astype(int) for p in passed.values())
-    confirm = passed["a_agree"] | (passed["b_persist"] & passed["c_rate_rose"])
-    c["verdict"] = np.where(confirm, "CONFIRM", np.where(n_pass >= 1, "WATCH", "REJECT"))
+    flagged = win["z_flag"] | win["if_flag"]
+    win["run_len"] = flagged_run_length(flagged)
+    c = win[flagged].copy()
+
+    agree = c["z_flag"] & c["if_flag"]
+    record_check(c, "a_agree", agree,
+                 [f"z={z:.2f}, iforest={s:.3f}" for z, s in zip(c["z_score"].fillna(0), c["iforest_score"])],
+                 f"z>={z_thr} AND iforest>{if_thr:.3f}",
+                 np.where(agree, "both detectors flagged this window",
+                          np.where(c["z_flag"], "only the z-score flagged it", "only Isolation Forest flagged it")))
+
+    persists = c["run_len"] >= 2
+    record_check(c, "b_persist", persists, c["run_len"].astype(str), ">= 2 consecutive flagged windows",
+                 [f"{n} consecutive flagged window(s) up to and including this one" for n in c["run_len"]])
+
+    base_rate = c["baseline_error_rate"]
+    rate_needed = np.maximum(RATE_RATIO * base_rate, base_rate + RATE_DELTA)
+    rate_rose = (c["error_rate"] >= rate_needed) & (c["errors"] > 0)
+    record_check(c, "c_rate_rose", rate_rose,
+                 [f"{r:.1%}" for r in c["error_rate"]], [f">={t:.1%}" for t in rate_needed],
+                 [f"error rate {r:.1%} vs 24h baseline {b:.1%}" + (" (rose)" if rose else " (volume, not rate)")
+                  for r, b, rose in zip(c["error_rate"], base_rate, rate_rose)])
+
+    has_errors = c["errors"] >= 1
+    record_check(c, "d_errors", has_errors, c["errors"].astype(str), ">= 1 error-like line",
+                 [f"{e} error-like lines, {f} FATAL" if e else "no FATAL/ERROR/SEVERE/FAILURE lines"
+                  for e, f in zip(c["errors"], c["fatal"])])
+
+    c["checks_passed"] = agree.astype(int) + persists.astype(int) + rate_rose.astype(int) + has_errors.astype(int)
+    confirm = agree | (persists & rate_rose)
+    c["verdict"] = np.where(confirm, "CONFIRM", np.where(c["checks_passed"] >= 1, "WATCH", "REJECT"))
     c.loc[(c["verdict"] == "REJECT") & (c["fatal"] > 0), "verdict"] = "WATCH"
-    c["checks_passed"] = n_pass
-    c["reasons"] = [[f"{k[0]}) {c.at[i, k + '_result']}: {c.at[i, k + '_reason']}" for k in checks] for i in c.index]
+    c["reasons"] = [[f"{k[0]}) {c.at[i, k + '_result']}: {c.at[i, k + '_reason']}" for k in CHECKS]
+                    for i in c.index]
     win["verdict"] = c["verdict"].reindex(win.index).fillna("")
     return c
 
@@ -123,7 +138,7 @@ def anomalies_table(c):
         "error_rate": c["error_rate"], "baseline_error_rate": c["baseline_error_rate"], "fatal": c["fatal"],
         "checks_passed": c["checks_passed"],
     })
-    for k in ["a_agree", "b_persist", "c_rate_rose", "d_errors"]:
+    for k in CHECKS:
         for f in ["result", "value", "threshold", "reason"]:
             out[f"{k}_{f}"] = c[f"{k}_{f}"].astype(str)
     return out.reset_index(drop=True)
@@ -161,7 +176,7 @@ def early_signals(df, t_train_end, data_path, min_count=20, top=10):
     sig = sig[sig["pre_count"] >= min_count].copy()
     sig["rate_pre_per_hour"] = sig["pre_count"] / pre_hours
     sig["rate_other_per_hour"] = sig["other_count"] / other_hours
-    sig["ratio"] = sig["rate_pre_per_hour"] / ((sig["other_count"] + 1) / other_hours)
+    sig["ratio"] = sig["rate_pre_per_hour"] / ((sig["other_count"] + 1) / other_hours)  # +1 avoids dividing by zero
     by_ratio = sig.sort_values("ratio", ascending=False).head(top).assign(ranking="by_ratio")
     by_cov = (sig[sig["ratio"] >= COVERAGE_MIN_RATIO]
               .sort_values(["episodes_with_signal", "ratio"], ascending=False).head(top)
@@ -182,14 +197,38 @@ def early_signals(df, t_train_end, data_path, min_count=20, top=10):
     return sig, meta
 
 
-def _scores(flag, truth, days):
-    tp = int((flag & truth).sum()); fp = int((flag & ~truth).sum()); fn = int((~flag & truth).sum())
+def window_scores(flag, truth, days):
+    tp = int((flag & truth).sum())
+    fp = int((flag & ~truth).sum())
+    fn = int((~flag & truth).sum())
     p = tp / (tp + fp) if tp + fp else 0.0
     r = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2 * p * r / (p + r) if p + r else 0.0
     return {"alarms": tp + fp, "true_positives": tp, "false_positives": fp, "false_negatives": fn,
             "precision": round(p, 3), "recall": round(r, 3), "f1": round(f1, 3),
             "false_alarms_per_day": round(fp / days, 2) if days else None}
+
+
+def episode_scores(win, eps, verdicts):
+    alarm = win[win["verdict"].isin(verdicts)]
+    leads, during = [], 0
+    for start, end in zip(eps["start"], eps["end"]):
+        # only windows that finished before the episode began count as a warning
+        before = alarm[(alarm["window_start"] >= start - LEAD) & (alarm["window_end"] <= start)]
+        if len(before):
+            leads.append((start - before["window_start"].min()) / pd.Timedelta("1min"))
+        if ((alarm["window_end"] > start) & (alarm["window_start"] <= end)).any():
+            during += 1
+    # chance level: how often a random test window has an alarm in the hour before it
+    has_alarm = win["verdict"].isin(verdicts).astype(int)
+    chance = has_alarm.rolling(int(LEAD / pd.Timedelta(WINDOW))).max().shift(1)[win["split"] == "test"].mean()
+    return {
+        "episodes_with_alarm_in_60min_before": len(leads),
+        "share": round(len(leads) / len(eps), 3) if len(eps) else 0.0,
+        "median_lead_minutes": round(float(np.median(leads)), 1) if leads else None,
+        "episodes_with_alarm_during_episode": during,
+        "chance_share_random_time": round(float(chance), 3),
+    }
 
 
 def evaluate(win, df, t_train_end):
@@ -205,29 +244,13 @@ def evaluate(win, df, t_train_end):
         "Skeptic CONFIRM": test["verdict"] == "CONFIRM",
         "Skeptic CONFIRM or WATCH": test["verdict"].isin(["CONFIRM", "WATCH"]),
     }
-    windows = {k: _scores(v.to_numpy(), truth.to_numpy(), days) for k, v in flags.items()}
+    windows = {k: window_scores(v.to_numpy(), truth.to_numpy(), days) for k, v in flags.items()}
 
     eps = episodes(df)
     eps = eps[eps["start"] >= t_train_end].reset_index(drop=True)
     episode = {"test_episodes": int(len(eps))}
     for name, verdicts in {"CONFIRM or WATCH": ["CONFIRM", "WATCH"], "CONFIRM": ["CONFIRM"]}.items():
-        alarm = win[win["verdict"].isin(verdicts)]
-        leads, during = [], 0
-        for s, e in zip(eps["start"], eps["end"]):
-            before = alarm[(alarm["window_start"] >= s - LEAD) & (alarm["window_end"] <= s)]
-            if len(before):
-                leads.append((s - before["window_start"].min()) / pd.Timedelta("1min"))
-            if ((alarm["window_end"] > s) & (alarm["window_start"] <= e)).any():
-                during += 1
-        a = win["verdict"].isin(verdicts).astype(int)
-        chance = a.rolling(int(LEAD / pd.Timedelta(WINDOW))).max().shift(1)[win["split"] == "test"].mean()
-        episode[name] = {
-            "episodes_with_alarm_in_60min_before": len(leads),
-            "share": round(len(leads) / len(eps), 3) if len(eps) else 0.0,
-            "median_lead_minutes": round(float(np.median(leads)), 1) if leads else None,
-            "episodes_with_alarm_during_episode": during,
-            "chance_share_random_time": round(float(chance), 3),
-        }
+        episode[name] = episode_scores(win, eps, verdicts)
     return {"test_days": round(days, 2), "test_windows": int(len(test)),
             "abnormal_test_windows": int(truth.sum()),
             "abnormal_share": round(float(truth.mean()), 3) if len(test) else 0.0,

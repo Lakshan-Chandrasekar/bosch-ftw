@@ -2,10 +2,15 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import plotly.express as px
 import plotly.io as pio
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.dataset as ds
 import streamlit as st
 
 OUT = Path("outputs")
+RUN_FIRST = "No results yet. Run: python run_day1.py"
 st.set_page_config(page_title="LogPulse Day 1", layout="wide")
 
 
@@ -16,6 +21,7 @@ def load_json(name):
 
 @st.cache_data
 def load_parquet(name, mtime):
+    # mtime is only part of the cache key, so a new run is picked up without restarting the app
     return pd.read_parquet(OUT / name)
 
 
@@ -30,9 +36,24 @@ def chart(path):
         st.plotly_chart(pio.from_json(p.read_text(encoding="utf-8")), width="stretch")
 
 
+def string_array(values):
+    return pa.array(list(values), type=pa.string())
+
+
+@st.cache_data
+def explore(mtime, t0, t1, components, levels):
+    f = (ds.field("timestamp") >= pd.Timestamp(t0)) & (ds.field("timestamp") <= pd.Timestamp(t1))
+    if components:
+        f &= pc.is_in(ds.field("component").cast("string"), string_array(components))
+    if levels:
+        f &= pc.is_in(ds.field("level").cast("string"), string_array(levels))
+    cols = ["evidence_id", "timestamp", "node", "component", "level", "message", "template_id", "label"]
+    return ds.dataset(OUT / "structured_logs.parquet").to_table(filter=f, columns=cols).to_pandas()
+
+
 eda = load_json("eda.json")
 if eda is None:
-    st.error("No outputs yet. Run: python run_day1.py")
+    st.error(RUN_FIRST)
     st.stop()
 
 st.title("LogPulse: BGL early warnings (Day 1)")
@@ -84,7 +105,7 @@ CHECKS = {"a_agree": "a) detectors agree", "b_persist": "b) persists >= 2 window
 
 with tabs["Anomalies"]:
     if anoms is None:
-        st.warning("Run Stage B first.")
+        st.warning(RUN_FIRST)
     else:
         vc = anoms["verdict"].value_counts()
         c = st.columns(4)
@@ -115,7 +136,7 @@ with tabs["Anomalies"]:
 
 with tabs["Early Signals"]:
     if signals is None:
-        st.warning("Run Stage B first.")
+        st.warning(RUN_FIRST)
     else:
         es = evaluation["early_signals"]
         st.markdown(f"Training period only. {es['train_episodes']} alert episodes (new episode after 60 min without "
@@ -138,7 +159,7 @@ with tabs["Early Signals"]:
 
 with tabs["Evaluation"]:
     if evaluation is None:
-        st.warning("Run Stage B first.")
+        st.warning(RUN_FIRST)
     else:
         ev = evaluation
         st.markdown(f"Test period: **{ev['test_days']} days**, {ev['test_windows']:,} windows, "
@@ -162,7 +183,6 @@ with tabs["Evaluation"]:
                    "them, i.e. the hit rate you would expect if episodes started at random times.")
         ws = parquet("windows_scored.parquet")
         if ws is not None:
-            import plotly.express as px
             t = ws[ws["split"] == "test"]
             fig = px.line(t, x="window_start", y="errors", title="Test period: error-like lines per 5-min window")
             for v, color in [("CONFIRM", "red"), ("WATCH", "orange")]:
@@ -176,7 +196,7 @@ with tabs["Evaluation"]:
 
 with tabs["Agents"]:
     if findings is None:
-        st.warning("Run python run_day1.py to execute the LangGraph flow.")
+        st.warning(RUN_FIRST)
     else:
         agents, route = findings["agents"], findings["route"]
         color = {"ok": "#c8e6c9", "error": "#ffcdd2"}
@@ -208,27 +228,9 @@ with tabs["Agents"]:
             st.markdown(summary.read_text(encoding="utf-8"))
 
 
-@st.cache_data
-def explore(mtime, t0, t1, components, levels):
-    import pyarrow.compute as pc
-    import pyarrow.dataset as ds
-    f = (ds.field("timestamp") >= pd.Timestamp(t0)) & (ds.field("timestamp") <= pd.Timestamp(t1))
-    if components:
-        f &= pc.is_in(ds.field("component").cast("string"), pa_array(components))
-    if levels:
-        f &= pc.is_in(ds.field("level").cast("string"), pa_array(levels))
-    cols = ["evidence_id", "timestamp", "node", "component", "level", "message", "template_id", "label"]
-    return ds.dataset(OUT / "structured_logs.parquet").to_table(filter=f, columns=cols).to_pandas()
-
-
-def pa_array(values):
-    import pyarrow as pa
-    return pa.array(list(values), type=pa.string())
-
-
 with tabs["Log Explorer"]:
     if not (OUT / "structured_logs.parquet").exists():
-        st.warning("Run python run_day1.py first.")
+        st.warning(RUN_FIRST)
     else:
         t0, t1 = pd.Timestamp(eda["time_start"]).floor("h"), pd.Timestamp(eda["time_end"]).ceil("h")
         c = st.columns(2)

@@ -5,9 +5,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import plotly.express as px
 import pyarrow as pa
 import pyarrow.parquet as pq
+from drain3 import TemplateMiner
+from drain3.masking import MaskingInstruction
+from drain3.template_miner_config import TemplateMinerConfig
 
+# label epoch date node full_timestamp node type component level message
 LINE_RE = re.compile(
     r"^(?P<label>\S+) (?P<epoch>\d+) (?P<date>\d{4}\.\d{2}\.\d{2}) (?P<node>\S+) "
     r"(?P<ts>\d{4}-\d{2}-\d{2}-\d{2}\.\d{2}\.\d{2}\.\d+) (?P<node2>\S+) (?P<type>\S+) "
@@ -20,6 +25,7 @@ WINDOW = "5min"
 TRAIN_FRACTION = 0.6
 CHUNK = 250_000
 
+# the masking rules from the drain3.ini that ships with Drain3
 DRAIN_MASKS = [
     (r"((?<=[^A-Za-z0-9])|^)(([0-9a-f]{2,}:){3,}([0-9a-f]{2,}))((?=[^A-Za-z0-9])|$)", "ID"),
     (r"((?<=[^A-Za-z0-9])|^)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})((?=[^A-Za-z0-9])|$)", "IP"),
@@ -63,6 +69,7 @@ def fetch_lines(path, line_nos):
 def _frame(rows):
     c = pd.DataFrame(rows, columns=["line_no", "label", "ts", "node", "type", "component", "level", "message", "raw"])
     c["timestamp"] = pd.to_datetime(c["ts"], format=TS_FMT, errors="coerce")
+    # some lines have no type field ("... KERNEL FATAL Kill job ..."), so every field after it is shifted by one
     odd = ~c["level"].isin(LEVELS)
     fix = odd & c["component"].isin(LEVELS)
     c.loc[fix, "message"] = (c.loc[fix, "level"] + " " + c.loc[fix, "message"]).str.strip()
@@ -112,10 +119,6 @@ def parse_logs(path, max_lines=None):
 
 
 def make_miner():
-    from drain3 import TemplateMiner
-    from drain3.masking import MaskingInstruction
-    from drain3.template_miner_config import TemplateMinerConfig
-
     cfg = TemplateMinerConfig()
     cfg.masking_instructions = [MaskingInstruction(p, m) for p, m in DRAIN_MASKS]
     cfg.profiling_enabled = False
@@ -123,6 +126,7 @@ def make_miner():
 
 
 def mine_templates(df):
+    # identical messages always land in the same cluster, so each distinct message is fed once, in file order
     miner = make_miner()
     ids = {msg: miner.add_log_message(msg)["cluster_id"] for msg in pd.unique(df["message"].values)}
     df["template_id"] = df["message"].map(ids).astype("int32")
@@ -201,8 +205,6 @@ def eda(df, quar, cat, lines_read, label):
 
 
 def charts(df, cat, out, label):
-    import plotly.express as px
-
     out = Path(out)
     files = {}
     err = df["level"].isin(ERROR_LEVELS)
