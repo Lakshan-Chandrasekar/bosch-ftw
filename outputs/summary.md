@@ -114,7 +114,7 @@ Early warning: 17 of 189 test episodes had a CONFIRM or WATCH alarm in the 60 mi
 
 ## Agent run
 
-- **sentinel**: ok in 47.34 s
-- **pathologist**: ok in 7.27 s
+- **sentinel**: ok in 39.19 s
+- **pathologist**: ok in 7.36 s
 - **router**: ok in 0.0 s
-- **findings_detailed**: ok in 0.07 s
+- **findings_detailed**: ok in 0.04 s

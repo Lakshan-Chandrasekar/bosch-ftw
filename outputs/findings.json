@@ -5,11 +5,11 @@
   "agents": {
     "sentinel": {
       "status": "ok",
-      "runtime_s": 47.34
+      "runtime_s": 39.19
     },
     "pathologist": {
       "status": "ok",
-      "runtime_s": 7.27
+      "runtime_s": 7.36
     },
     "router": {
       "status": "ok",
@@ -17,7 +17,7 @@
     },
     "findings_detailed": {
       "status": "ok",
-      "runtime_s": 0.07
+      "runtime_s": 0.04
     }
   },
   "dataset": {
