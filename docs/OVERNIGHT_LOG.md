@@ -25,3 +25,13 @@
 - DISTRIBUTION SHIFT: train incidents are 76% kernel, test incidents are 73% application / job. The Forecaster learns mostly kernel incidents and is tested mostly on application ones. Reported per category.
 - Day 1 on the TEST range only (the untouched number): confirmed + downgraded precision 0.664, incident recall 0.865; confirmed only precision 0.731, recall 0.753.
 - Data formats for all Day 2 files fixed up front in `docs/DATA_CONTRACTS.md` so parallel agents code against the same shapes.
+- Forecaster "time since last incident" uses the last FATAL/FAILURE line, not the labels, so no label is ever a model input at test time; only the "recent incident" baseline uses labels (that is what it means).
+- Forecaster first run (no precursors) had a bug: isotonic calibration squashed scores into a few steps, so budgets 1, 3 and 5 alerts/day all fired the same. Switched to sigmoid (Platt) calibration, which keeps score order. Bug fix, not tuning on test.
+- From that point on, model choices were judged on VALIDATION recall only; test numbers are reported but never used to choose.
+- Weak early result (no precursors): 60 min PR AUC 0.093 vs base rate 0.088; validation recall at 3/day equals the recent incident baseline (0.10). Predicting onset on BGL is hard.
+- Alerts use a cooldown equal to the horizon (one page, then quiet for 60 min), so a slow build up does not page twelve times.
+- Docker is NOT installed on this machine: Dockerfile and docker-compose.yml are written but UNTESTED. Dockerfile uses Python 3.12 (numpy 2.5 needs it), not 3.11.
+- The old prototype (app.py, run_day1.py, src/sentinel.py, src/pathologist.py, src/graph.py, outputs/) is kept, not imported by new code. Left in place (deleting is your call).
+- Top precursors (lift 2.8 to 5.4, support 5 to 21 train incidents) are service actions and restarts: EndServiceAction, BGLMaster / ciodb / SystemController restarts, debugger died. Plausible: maintenance and restarts come before alert bursts. All have severe_share 0, so they are not early alerts in disguise.
+- Precursor features: validation recall at 3/day improved 0.10 -> 0.12 but at 5/day dropped 0.28 -> 0.20. Kept them (the brief asks for them, and 3/day is the default). Did not tune further to avoid fitting to noise.
+- Forecaster (60 min, test, 3 alerts/day): warns 20% of test incidents (18 of 89), median lead 28 min, 3.1 false alarms/day. Baselines at the same budget: severe count 1%, recent incident 3%. At 5/day: model 28%, recent incident 24%. PR AUC 0.092 vs base rate 0.088: weak ranking overall; the value is only at the very top of the ranking. Test recall is higher than validation (0.12), which with 89 incidents (1 incident = 1.1%) is within noise.

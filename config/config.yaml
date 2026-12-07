@@ -126,7 +126,7 @@ forecaster:
   max_leaf_nodes: 31
   l2_regularization: 1.0
   random_seed: 42
-  calibration: isotonic        # probability calibration fitted on the VALIDATION range only
+  calibration: sigmoid         # Platt curve fitted on the VALIDATION range only (keeps score order)
   # A warning counts as a hit if a new incident starts within the horizon after it.
   # Several warnings for the same incident count once (lead time = from the FIRST one).
   # Baselines (both compared on the same TEST range and the same budget):
