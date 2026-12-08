@@ -26,21 +26,22 @@ Paste this into Claude Code from `D:\BSGWin`:
 | Dashboard | app/Home.py done (AppTest OK); 1_Explore, 2_Anomalies from Day 1 | 3_Incidents, 4_Risk, 5_Ask_Advisor, 6_Time_Machine EMPTY |
 | Reports | docs/make_reports.py | not started |
 
+## Update 2026-12-08 morning (commit "Add the Advisor and the last four dashboard pages", pushed)
+Done: steps 1 to 5 below. Advisor written (rules + Ollama / Anthropic / OpenAI, rejects answers that
+mention ids not in the evidence), Recommender rerun (4,030 preventive actions), full pipeline 60 s,
+pages 3 to 6 written and AppTest clean, Risk slider matches forecast_eval.json exactly. 67 tests pass.
+
 ## Next steps (in order)
-1. Review `src/day2/evidence_store.py` and `src/day2/recommender_agent.py` (written by stopped agents).
-2. Write `src/day2/advisor_agent.py` (spec: rules fallback first; providers ollama / anthropic / openai via config `llm`
-   and env vars LOGPULSE_LLM_PROVIDER, OLLAMA_URL, OLLAMA_MODEL, ANTHROPIC_API_KEY, OPENAI_API_KEY; `Advisor(cfg, store,
-   provider).answer(question, as_of)` returns answer, mode, evidence_ids, evidence, tool_calls; CLI `--selftest`).
-3. Rerun the Recommender (adds preventive items for High predictions): `python -m src.day2.recommender_agent`.
-4. Full batch: `python -m src.day2.run_day2 --from detective`, check run_summary.json `agents`.
-5. Dashboard pages 3_Incidents, 4_Risk (budget slider reusing forecast_metrics; must match forecast_eval at budget 3),
-   5_Ask_Advisor, 6_Time_Machine (uses `src.orchestrator.graph.run_replay`; replay_index.json lists test incidents).
-   Shared look: app/style.py. Verify every page with streamlit AppTest.
-6. Time Machine on 2 real test incidents: report lead time honestly (including zero).
+1. ~~Review evidence_store.py and recommender_agent.py~~ done.
+2. ~~Write advisor_agent.py~~ done.
+3. ~~Rerun the Recommender~~ done.
+4. ~~Full batch run~~ done (python -m src.day2.run_day2 --from detective, 60 s).
+5. ~~Dashboard pages 3 to 6~~ done.
+6. Time Machine on 2 real test incidents (one warned, one not): report lead time honestly (including zero).
 7. docs/make_reports.py (reportlab, Times, black text, thin black table borders, NO hyphens, assert it):
    Milestone2 regenerated, Milestone3_Predict_and_Recommend, End_to_End_Demonstration, numbers read from JSON.
 8. Fill placeholders in README.md, docs/demo_script.md, docs/presentation_outline.md from the JSON files.
-9. pytest, deliverables checklist, final numbers table, summary at top of OVERNIGHT_LOG.md, commit (no push).
+9. pytest, deliverables checklist, final numbers table, summary at top of OVERNIGHT_LOG.md, commit and push.
 
 ## Key numbers so far (full log)
 * Day 1 Doctor flags 3.4% of windows. Confirmed + downgraded: precision 0.696, incident recall 0.857 (test range 0.664 / 0.865).

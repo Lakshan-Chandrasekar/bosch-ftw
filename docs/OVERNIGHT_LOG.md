@@ -39,3 +39,12 @@
 - Detective: median blast radius 1 rack, 1 midplane, 2 nodes; long incidents look big because every severe line until the end is counted (p90 116 midplanes).
 - Detective honesty check: log is only slightly busier before onsets (26% of pre-onset windows have logs vs 20.6% normal); 12 of the top 20 precursors keep lift >= 2 when only active windows count.
 - Detective constants left in code (LIFT_WEIGHT, EARLINESS_WEIGHT 0.5 each, FULL_SCORE_LIFT 10): small scoring weights, documented in the file; not moved to config to avoid churn overnight.
+
+### Day 2 morning (2026-12-08)
+- Advisor: the code picks the evidence, the LLM only words it. An LLM answer that mentions any id not in the evidence (even without brackets) or cites nothing is thrown away and the rules answer is used. Found because a tiny local model copied "INC-0042" from the prompt example.
+- Advisor auto mode uses a cloud LLM only when its key is in .env; Ollama only when the configured model is downloaded (this machine has only gemma3:270m, too small to be useful).
+- Anthropic default model changed to claude-opus-5-5 (low effort, server side refusal fallback; Haiku 5.5 has no fallback).
+- Forecaster now saves probabilities at full precision: rounding to 4 decimals made windows tie, so the Risk page slider could not reproduce the thresholds. Results unchanged (same recall, lead, false alarms).
+- Preventive actions: 79% use the generic playbook rule, because most warnings carry only numbers, no event text that matches a rule. Weak point, stated in the reports.
+- Evidence Store: recommendation records kept "kind" = reactive / preventive, which hid that they are recommendations; moved to "rec_kind".
+- Orchestrator replay crashed on numpy booleans in a prediction row (row_as_dict); fixed, found by the Time Machine page test.
