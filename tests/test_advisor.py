@@ -88,3 +88,11 @@ def test_replay_does_not_cite_the_future(advisor):
     """Replay at 16:30 must not cite INC-0002, which starts at 17:20."""
     result = advisor.answer("tell me about INC-0002", as_of=AS_OF)
     assert "INC-0002" not in result["evidence_ids"]
+
+
+def test_llm_answer_with_invented_id_is_rejected():
+    """An LLM answer that mentions an id we did not give it (even without brackets) is not trusted."""
+    allowed = ["INC-0001", "REC-INC-0001-1"]
+    assert advisor_agent.citation_problem("INC-0001 was a kernel burst [INC-0001].", allowed) is None
+    assert advisor_agent.citation_problem("Like INC-0042, it was a burst [INC-0001].", allowed) is not None
+    assert advisor_agent.citation_problem("It was a kernel burst.", allowed) is not None   # cites nothing

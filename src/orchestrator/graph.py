@@ -18,6 +18,7 @@ import time
 from functools import lru_cache
 from typing import TypedDict
 
+import numpy as np
 import pandas as pd
 from langgraph.graph import StateGraph, START, END
 
@@ -207,7 +208,8 @@ def row_as_dict(row: pd.Series) -> dict:
     """A prediction row as a plain dict (lists stay lists), as combine_with_forecast expects."""
     out = {"window": row.name}
     for k, v in row.items():
-        out[k] = list(v) if hasattr(v, "tolist") and not isinstance(v, (str, float, int)) else v
+        # Only list cells (numpy arrays from parquet) become lists; single numpy values stay as they are.
+        out[k] = list(v) if isinstance(v, (np.ndarray, list, tuple)) else v
     return out
 
 

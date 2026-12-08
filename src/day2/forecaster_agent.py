@@ -517,7 +517,9 @@ def run_forecaster(cfg=None) -> dict:
     pred["prediction_id"] = [S.prediction_id(w) for w in pred["window"]]
     pred["split"] = np.where(is_test[rows], "test", "validation")
     for horizon in fc["horizons_minutes"]:
-        pred[f"prob_{horizon}"] = np.round(probs[horizon][rows], 4)
+        # Full precision on purpose: rounding makes many windows tie, and then the dashboard's
+        # budget slider can not reproduce the thresholds in forecast_eval.json.
+        pred[f"prob_{horizon}"] = probs[horizon][rows]
         pred[f"level_{horizon}"] = levels[horizon][rows]
     pred["reasons"] = reasons
     pred["evidence"] = evid

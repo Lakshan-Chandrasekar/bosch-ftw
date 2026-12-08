@@ -100,3 +100,34 @@ def score_alerts(alerts: np.ndarray, windows: pd.DatetimeIndex, onsets: pd.Serie
         "alert_precision": round(useful / len(fired_sorted), 3) if len(fired_sorted) else 0.0,
         "per_incident_lead": warned,                   # incident id -> lead minutes or None
     }
+
+
+def evaluate_budget(predictions: pd.DataFrame, onsets: pd.Series, split: dict, budget_per_day: float,
+                    horizon_minutes: int, window_minutes: int) -> dict:
+    """Grade the saved forecasts at ANY alert budget (used by the dashboard's budget slider).
+
+    Same rules as the Forecaster: threshold chosen on the validation range, used once on the test range.
+    predictions: predictions.parquet (window, split, prob_<H>, gt_in_incident)
+    onsets     : incident onset times, indexed by incident id
+    split      : forecast_eval.json "split" (train_end, val_end, end as text)
+    """
+    train_end, val_end, end = (pd.Timestamp(split[k]) for k in ("train_end", "val_end", "end"))
+    df = predictions.sort_values("window")
+    windows = pd.DatetimeIndex(df["window"])
+    scores = df[f"prob_{horizon_minutes}"].to_numpy()
+    # Usable windows: not inside an incident, and the whole horizon is inside the data.
+    label_known = (windows + pd.Timedelta(minutes=horizon_minutes)) <= end
+    eligible = ~df["gt_in_incident"].to_numpy(dtype=bool) & np.asarray(label_known)
+    is_val = np.asarray((windows >= train_end) & (windows < val_end))
+    is_test = np.asarray(windows >= val_end)
+    cooldown = max(1, horizon_minutes // window_minutes)
+    val_days = (val_end - train_end).total_seconds() / 86400
+    test_days = (end - val_end).total_seconds() / 86400
+
+    thr = choose_threshold(scores[is_val], eligible[is_val], budget_per_day, cooldown, val_days)
+    alerts = fire_alerts(scores[is_test], eligible[is_test], thr, cooldown)
+    result = score_alerts(alerts, windows[is_test], onsets[onsets >= val_end], window_minutes,
+                          horizon_minutes, test_days)
+    result["threshold"] = round(float(thr), 5)
+    result["alert_times"] = windows[is_test][alerts] + pd.Timedelta(minutes=window_minutes)
+    return result

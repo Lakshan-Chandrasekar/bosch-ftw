@@ -356,9 +356,12 @@ class EvidenceStore:
 
     def _recommendation_record(self, item: dict) -> dict:
         """One Recommender item -> record."""
-        rec = {"id": item.get("rec_id"), "kind": "recommendation",
-               "source_file": self.file_name("recommendations")}
-        rec.update(clean(item))
+        rec = clean(item)
+        # The item's own "kind" (reactive / preventive) moves to "rec_kind", so "kind" means the same
+        # thing in every record of this store.
+        rec["rec_kind"] = rec.pop("kind", None)
+        rec.update({"id": item.get("rec_id"), "kind": "recommendation",
+                    "source_file": self.file_name("recommendations")})
         return rec
 
     def _event_record(self, event: dict) -> dict:
